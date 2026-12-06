@@ -10,6 +10,10 @@ def export(report, labels, output):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
     import numpy as np
+    def save_figure(figure, path):
+        figure.savefig(path, dpi=180)
+        if path.suffix == '.svg':
+            path.write_text('\n'.join(line.rstrip() for line in path.read_text().splitlines()) + '\n')
     output.mkdir(parents=True, exist_ok=True)
     variants=report['variants']; names=list(report['protocol']['variants'])
     columns=['variant','known_targets','correct','wrong','unknown_or_missed','correct_rate','accepted_known_precision',
@@ -78,13 +82,13 @@ def export(report, labels, output):
     for i,r in enumerate(rows):ax.text(i,r['correct']/2,f"{r['correct']}/{r['known_targets']}",ha='center',va='center',color='white',fontweight='bold')
     ax.set(xticks=x,xticklabels=['B0\nClassifier','B1\n+ Artwork','B2\n+ Geometry','B3\n+ Consensus'],ylabel='Verified card appearances',title=f'Same {rows[0]["known_targets"]} verified appearances; no threshold retuning',ylim=(0,rows[0]['known_targets']+7))
     ax.legend(loc='upper center',ncol=3,frameon=False);ax.spines[['top','right']].set_visible(False)
-    for suffix in ['png','svg']:fig.savefig(output/f'identity_outcomes.{suffix}',dpi=180)
+    for suffix in ['png','svg']:save_figure(fig,output/f'identity_outcomes.{suffix}')
     plt.close(fig)
     fig,ax=plt.subplots(figsize=(8,4),layout='constrained');med=[r['median_ms_per_detected_crop'] for r in rows];p95=[r['p95_ms_per_detected_crop'] for r in rows]
     ax.bar(x,med,color='#286c95',label='Median');ax.scatter(x,p95,color='#ad4e20',label='95th percentile',zorder=3)
     ax.set(xticks=x,xticklabels=['B0','B1','B2','B3'],ylabel='Milliseconds per detected crop',title='Measured serial CPU recognition; excludes detector / GUI')
     ax.legend(frameon=False);ax.spines[['top','right']].set_visible(False)
-    for suffix in ['png','svg']:fig.savefig(output/f'latency.{suffix}',dpi=180)
+    for suffix in ['png','svg']:save_figure(fig,output/f'latency.{suffix}')
     plt.close(fig)
     def pct(value):return 'N/A' if value is None else f'{value*100:.1f}%'
     lines=['# ผลเปรียบเทียบ baseline + 3 adjustments','',
