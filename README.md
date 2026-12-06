@@ -1,5 +1,17 @@
 # TableLens
 
+## Real-footage demo preset
+
+The `codex/ygo-video-validation` branch includes a DRAW2 oriented detector and guarded classifier, with cached artwork/geometry verification. See [demo setup and measured limitations](validation/DEMO_GUIDE.md).
+
+```sh
+python -m pip install -r requirements-demo.txt
+python prepare_demo.py
+python run_demo.py --video /path/to/duel.mp4
+```
+
+A physical card is unnecessary for recorded-video testing. This preset uses published pretrained models; our changes integrate and verify them. The original DINOv2 path remains available below.
+
 ## Validate without physical cards
 
 Use the prepared `data/ygo/` catalog for a recognition smoke check:

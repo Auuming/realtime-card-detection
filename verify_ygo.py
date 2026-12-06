@@ -15,7 +15,8 @@ import cv2
 import numpy as np
 
 from vision import detect_cards, warp
-from ygo_recognition import BACKBONES, YgoRecognizer
+from field_tracking import validate_field_region
+from ygo_recognition import RECOGNIZERS, create_ygo_recognizer
 
 
 def file_sha256(path):
@@ -50,9 +51,10 @@ def catalog_smoke(recognizer, samples):
     if samples < 1:
         raise ValueError("samples must be positive")
     # Sample across catalog IDs instead of taking only the first cards.
-    ids = sorted(recognizer.cards)
+    ids = sorted(card_id for card_id, card in recognizer.cards.items()
+                 if (Path(card.image_path) if card.image_path else recognizer.data_dir / "images" / f"{card_id}.jpg").is_file())
     if not ids:
-        raise ValueError("Catalog is empty")
+        raise ValueError("Catalog has no cached reference images")
     selected = [ids[i] for i in np.linspace(0, len(ids) - 1, min(samples, len(ids)), dtype=int)]
     rows = []
     for card_id in selected:
@@ -72,16 +74,17 @@ def catalog_smoke(recognizer, samples):
         negatives.append({"input": name, **predict(recognizer, image)})
     return {"kind": "catalog_smoke", "independent_accuracy": False,
             "note": "Reference images and synthetic variants; not gameplay accuracy. First query includes model initialization.",
-            "catalog_cards": len(ids), "sampled_cards": len(selected),
+            "catalog_cards": len(recognizer.cards), "cached_image_cards": len(ids), "sampled_cards": len(selected),
             "cases": len(rows), "matched": sum(row["matched"] for row in rows),
             "negative_false_accepts": sum(row["card_id"] is not None for row in negatives),
             "negative_cases": negatives, "results": rows}
 
 
 def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, model=None,
-                  max_width=1100):
+                  max_width=1100, detector_confidence=.35, detector_size=640, max_card_area_fraction=1.0, field_region=None):
     if every_seconds <= 0 or max_frames < 1 or max_width < 1:
         raise ValueError("every-seconds, max-frames, and max-width must be positive")
+    field_region = validate_field_region(field_region)
     output.mkdir(parents=True, exist_ok=True)
     capture = cv2.VideoCapture(str(video))
     try:
@@ -103,7 +106,11 @@ def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, m
                 frame = cv2.resize(frame, None, fx=scale, fy=scale)
                 annotated = frame.copy()
                 started = time.perf_counter()
-                polygons = detect_cards(frame, model)
+                polygons = detect_cards(frame, model, confidence=detector_confidence, image_size=detector_size, max_area_fraction=max_card_area_fraction)
+                if field_region is not None:
+                    h, w = frame.shape[:2]
+                    x1, y1, x2, y2 = field_region
+                    polygons = [p for p in polygons if x1*w <= p.mean(axis=0)[0] <= x2*w and y1*h <= p.mean(axis=0)[1] <= y2*h]
                 detector_ms = round((time.perf_counter() - started) * 1000, 2)
                 predictions = []
                 for i, polygon in enumerate(polygons):
@@ -141,11 +148,16 @@ def main():
     source.add_argument("--catalog-smoke", action="store_true")
     source.add_argument("--video", type=Path)
     parser.add_argument("--data-dir", default="data/ygo")
-    parser.add_argument("--backbone", choices=BACKBONES, default="dinov2")
+    parser.add_argument("--backbone", choices=RECOGNIZERS, default="dinov2")
     parser.add_argument("--banlist-format", choices=["tcg", "ocg", "goat"], default="tcg")
     parser.add_argument("--min-score", type=float, default=.55)
     parser.add_argument("--min-margin", type=float, default=0)
     parser.add_argument("--samples", type=int, default=12)
+    parser.add_argument("--draw2-dir", default="data/draw2")
+    parser.add_argument("--detector-size", type=int, default=640)
+    parser.add_argument("--detector-confidence", type=float, default=.35)
+    parser.add_argument("--max-card-area-fraction", type=float, default=1.0)
+    parser.add_argument("--field-region", type=float, nargs=4, metavar=("X1", "Y1", "X2", "Y2"))
     parser.add_argument("--model", type=Path)
     parser.add_argument("--every-seconds", type=float, default=2)
     parser.add_argument("--max-frames", type=int, default=30)
@@ -158,7 +170,7 @@ def main():
     try:
         if not -1 <= args.min_score <= 1:
             raise ValueError("min-score must be between -1 and 1")
-        recognizer = YgoRecognizer(args.data_dir, args.backbone, args.banlist_format, args.min_score, args.min_margin)
+        recognizer = create_ygo_recognizer(args.data_dir, args.backbone, args.banlist_format, args.min_score, args.min_margin, args.draw2_dir)
         if not recognizer.is_ready():
             raise ValueError(f"No usable {args.backbone} index in {args.data_dir}")
         args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -174,20 +186,25 @@ def main():
                 from ultralytics import YOLO
                 model = YOLO(str(args.model))
             report = inspect_video(recognizer, args.video, args.output_dir,
-                                   args.every_seconds, args.max_frames, model, args.max_width)
+                                   args.every_seconds, args.max_frames, model, args.max_width, args.detector_confidence, args.detector_size, args.max_card_area_fraction, args.field_region)
             report.update(source_kind=args.source_kind, source_url=args.source_url,
                           video_sha256=file_sha256(args.video))
-        report.update(backbone=args.backbone, banlist_format=args.banlist_format,
+        report.update(detector_size=args.detector_size, detector_confidence=args.detector_confidence,
+                      max_card_area_fraction=args.max_card_area_fraction, field_region=args.field_region, backbone=args.backbone, banlist_format=args.banlist_format,
                       min_score=args.min_score, min_margin=args.min_margin)
         root = Path(args.data_dir)
+        index_kind = "gradient_art" if args.backbone == "draw2_hybrid" else args.backbone
         report["assets"] = {
             "data_dir": str(root.resolve()),
             "catalog_sha256": file_sha256(root / "catalog.json"),
-            "index_sha256": file_sha256(root / f"index_{args.backbone}.npy"),
-            "index_ids_sha256": file_sha256(root / f"index_{args.backbone}_ids.json"),
+            "index_sha256": file_sha256(root / f"index_{index_kind}.npy"),
+            "index_ids_sha256": file_sha256(root / f"index_{index_kind}_ids.json"),
             "model_path": str(args.model.resolve()) if args.model else None,
             "model_sha256": file_sha256(args.model) if args.model else None,
         }
+        if args.backbone == "draw2_hybrid":
+            report["assets"]["classifier_sha256"] = file_sha256(recognizer.model_path)
+            report["assets"]["classifier_labels_sha256"] = file_sha256(recognizer.labels_path)
         path = args.output_dir / "report.json"
         path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"Saved {report['kind']} report to {path}")

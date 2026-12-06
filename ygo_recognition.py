@@ -13,6 +13,7 @@ import numpy as np
 from ygo_catalog import YgoCardDetails, atomic_write, load_catalog
 
 BACKBONES = ("dinov2", "clip", "color_hist", "gradient_art")
+RECOGNIZERS = BACKBONES + ("draw2_hybrid",)
 
 
 @dataclass
@@ -21,6 +22,7 @@ class YgoRecognitionResult:
     name: str
     score: float
     details: YgoCardDetails
+    source: str = "embedding"
 
 
 def color_histogram(image: np.ndarray) -> np.ndarray:
@@ -34,15 +36,16 @@ def color_histogram(image: np.ndarray) -> np.ndarray:
     return np.concatenate(histograms)
 
 
-def artwork_gradients(image: np.ndarray) -> np.ndarray:
+def artwork_gradients(image: np.ndarray, region=(.16, .73, .09, .91)) -> np.ndarray:
     """Experimental, illumination-tolerant artwork descriptor for standard YGO layouts.
 
     Separate index name prevents mixing these features with neural embeddings.
     Gradients preserve artwork structure while reducing text/background influence.
     """
     height, width = image.shape[:2]
-    art = image[max(0, int(.16 * height)):max(1, int(.73 * height)),
-                max(0, int(.09 * width)):max(1, int(.91 * width))]
+    top, bottom, left, right = region
+    art = image[max(0, int(top * height)):max(1, int(bottom * height)),
+                max(0, int(left * width)):max(1, int(right * width))]
     gray = cv2.cvtColor(art, cv2.COLOR_BGR2GRAY)
     gray = cv2.resize(gray, (48, 48), interpolation=cv2.INTER_AREA).astype(np.float32)
     gray = cv2.GaussianBlur(gray, (3, 3), 0)
@@ -183,7 +186,15 @@ class YgoRecognizer:
             return []
         upright = self._embed(crop_bgr)
         inverted = self._embed(cv2.rotate(crop_bgr, cv2.ROTATE_180))
-        scores = np.maximum(self._embeddings @ upright, self._embeddings @ inverted)
+        return self.rank_vectors(np.stack([upright, inverted]), top_k)
+
+    def rank_vectors(self, vectors, top_k=3):
+        if not self.is_ready() or top_k < 1:
+            return []
+        vectors = np.asarray(vectors, dtype=np.float32)
+        if vectors.ndim != 2 or vectors.shape[1] != self._embeddings.shape[1] or not np.isfinite(vectors).all():
+            raise ValueError("Invalid query feature vectors")
+        scores = (self._embeddings @ vectors.T).max(axis=1)
         results = []
         seen = set()
         for index in np.argsort(-scores, kind="stable"):
@@ -191,7 +202,7 @@ class YgoRecognizer:
             card_id = self._card_ids[index]
             details = self.get_details(card_id)
             if details is not None and card_id not in seen:
-                results.append(YgoRecognitionResult(details.card_id, details.name, score, details))
+                results.append(YgoRecognitionResult(details.card_id, details.name, score, details, self.backbone))
                 seen.add(card_id)
                 if len(results) == top_k:
                     break
@@ -208,6 +219,14 @@ class YgoRecognizer:
         if top_k < 1:
             return None
         return self.accept_candidates(self.rank_candidates(crop_bgr, max(2, top_k)))
+
+
+def create_ygo_recognizer(data_dir="data/ygo", backbone="dinov2", banlist_format="tcg",
+                          min_score=.55, min_margin=0, draw2_dir="data/draw2"):
+    if backbone == "draw2_hybrid":
+        from draw2_recognition import Draw2HybridRecognizer
+        return Draw2HybridRecognizer(data_dir, draw2_dir, banlist_format, min_score, min_margin)
+    return YgoRecognizer(data_dir, backbone, banlist_format, min_score, min_margin)
 
 
 def main() -> None:

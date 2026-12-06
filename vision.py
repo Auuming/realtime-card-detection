@@ -57,11 +57,24 @@ def propose_cards(frame, min_area=2200, max_area_fraction=.15, limit=128):
                 break
     return kept
 
-def detect_cards(frame, model=None):
+def detect_cards(frame, model=None, confidence=.35, max_area_fraction=None, image_size=None):
     """Shared GUI/headless detector, including YOLO corner refinement."""
+    if max_area_fraction is not None and not 0 < max_area_fraction <= 1:
+        raise ValueError("max_area_fraction must be between 0 and 1")
+    def bounded(regions):
+        if max_area_fraction is None:
+            return regions
+        maximum = frame.shape[0] * frame.shape[1] * max_area_fraction
+        return [p for p in regions if cv2.contourArea(p.astype(np.float32)) <= maximum]
     if model is None:
-        return detect(frame)
-    prediction = model.predict(frame, verbose=False, conf=0.35)[0]
+        return bounded(detect(frame))
+    options = {"imgsz": image_size} if image_size is not None else {}
+    prediction = model.predict(frame, verbose=False, conf=confidence, **options)[0]
+    if prediction.obb is not None:
+        # Oriented models already supply a rotated card quadrilateral. Preserve
+        # it instead of converting to an axis-aligned box and guessing corners.
+        return bounded([order(points) for points in prediction.obb.xyxyxyxy.cpu().numpy()
+                        if np.isfinite(points).all() and cv2.contourArea(points) > 1])
     points = []
     for x1, y1, x2, y2 in prediction.boxes.xyxy.cpu().numpy():
         pts = np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
@@ -71,7 +84,7 @@ def detect_cards(frame, model=None):
             continue
         local = detect(frame[top:bottom, left:right], min_area=600)
         points.append(local[0] + [left, top] if local else pts)
-    return points
+    return bounded(points)
 
 def order(points):
     pts = np.asarray(points, np.float32).reshape(4, 2)

@@ -1,0 +1,92 @@
+"""Safety and integration regressions for the real-footage demo path."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+import cv2
+import numpy as np
+from draw2_recognition import Draw2HybridRecognizer, verify_artwork_geometry
+from field_tracking import remap_results, validate_field_region
+from vision import detect_cards
+from ygo_catalog import parse_card
+from ygo_recognition import YgoRecognitionResult
+
+
+class DemoGeometryTests(unittest.TestCase):
+    def test_oriented_detector_preserves_rotation_and_rejects_overlay(self):
+        card = cv2.boxPoints(((100, 120), (60, 90), 27))
+        overlay = cv2.boxPoints(((250, 250), (390, 390), 0))
+        tensor = Mock(); tensor.cpu.return_value.numpy.return_value = np.stack([card, overlay])
+        model = Mock(); model.predict.return_value = [SimpleNamespace(obb=SimpleNamespace(xyxyxyxy=tensor))]
+        result = detect_cards(np.zeros((500, 500, 3), np.uint8), model, .25, .15, 1280)
+        self.assertEqual(len(result), 1)
+        self.assertAlmostEqual(cv2.contourArea(result[0]), cv2.contourArea(card), places=2)
+        self.assertEqual(model.predict.call_args.kwargs['imgsz'], 1280)
+        self.assertTrue(any(abs(float(p[0]) - round(float(p[0]))) > .01 for p in result[0]))
+
+    def test_artwork_geometry_rejects_background_and_shared_frame(self):
+        rng = np.random.default_rng(4)
+        reference = rng.integers(0, 256, (352, 252, 3), dtype=np.uint8)
+        reference = cv2.GaussianBlur(reference, (3, 3), .6)
+        self.assertIsNotNone(verify_artwork_geometry(cv2.rotate(reference, cv2.ROTATE_180), reference))
+        unrelated = rng.integers(0, 256, reference.shape, dtype=np.uint8)
+        self.assertIsNone(verify_artwork_geometry(unrelated, reference))
+        shared_frame = reference.copy(); shared_frame[35:280, 10:242] = 80
+        self.assertIsNone(verify_artwork_geometry(shared_frame, reference))
+
+    def test_results_follow_boxes_and_clear_replaced_card(self):
+        rng = np.random.default_rng(3)
+        frame = rng.integers(0, 256, (400, 600, 3), dtype=np.uint8)
+        boxes = [np.float32([[20,20],[200,20],[200,300],[20,300]]),
+                 np.float32([[350,20],[530,20],[530,300],[350,300]])]
+        self.assertEqual(remap_results(frame, boxes, ['first','second'], frame, boxes[::-1]), ['second','first'])
+        replacement = frame.copy(); replacement[20:301,20:201] = rng.integers(0,256,(281,181,3),dtype=np.uint8)
+        self.assertEqual(remap_results(frame, boxes, ['first','second'], replacement, boxes), [None,'second'])
+        self.assertEqual(remap_results(None, [], [], frame, boxes), [None,None])
+
+    def test_invalid_field_region_cannot_silently_hide_cards(self):
+        for region in [[0,0,2,1], [.5,0,.2,1], [0,0,1,float('nan')]]:
+            with self.assertRaises(ValueError): validate_field_region(region)
+
+
+class HybridFixture:
+
+    def setUp(self):
+        self.r = object.__new__(Draw2HybridRecognizer)
+        self.r.cards = {i: parse_card({'id':i,'name':str(i),'type':'Monster'}) for i in [1,2]}
+        self.r.is_ready = lambda: True
+        self.r.classifier_min_score=.5; self.r.classifier_min_margin=.2
+        self.r.gradient=Mock(); self.r.gradient.accept_candidates.return_value=None
+        self.r.gradient.rank_vectors.return_value=[self.result(2,.25),self.result(1,.24)]
+        self.crop=np.zeros((352,252,3),np.uint8)
+    def result(self, id, score):
+        return YgoRecognitionResult(id,str(id),score,self.r.cards[id],'gradient_art')
+
+
+class HybridGuardTests(HybridFixture, unittest.TestCase):
+    def test_unknown_global_winner_is_not_replaced_by_catalog_runner_up(self):
+        self.r._classify=lambda *_:[(999,.9),(1,.02)]
+        self.assertEqual(self.r.rank_candidates(self.crop),[])
+    def test_strong_disagreement_rejects_confident_neural_label(self):
+        self.r._classify=lambda *_:[(1,.9),(2,.02)]
+        self.r.gradient.accept_candidates.return_value=self.result(2,.7)
+        self.assertEqual(self.r.rank_candidates(self.crop),[])
+    def test_weak_neural_candidate_without_reference_cannot_self_confirm(self):
+        self.r._classify=lambda *_:[(1,.10),(2,.002)]
+        results=self.r.rank_candidates(self.crop)
+        self.assertEqual(results[0].card_id,2)
+        self.assertEqual(results[0].source,'gradient_art')
+
+
+class CropConsensusTests(HybridFixture, unittest.TestCase):
+    def test_two_views_must_agree_with_artwork_hypothesis(self):
+        self.r.gradient.rank_vectors.return_value=[self.result(1,.42),self.result(2,.41)]
+        self.r._classify=Mock(side_effect=[[(2,.005),(1,.004)],[(1,.24),(2,.01)],[(1,.07),(2,.003)]])
+        hit=self.r.accept_candidates(self.r.rank_candidates(self.crop))
+        self.assertEqual((hit.card_id,hit.source),(1,'draw2_consensus'))
+    def test_disagreeing_second_view_does_not_confirm_weak_score(self):
+        self.r.gradient.rank_vectors.return_value=[self.result(1,.42),self.result(2,.41)]
+        self.r._classify=Mock(side_effect=[[(2,.005),(1,.004)],[(1,.24),(2,.01)],[(2,.07),(1,.003)]])
+        results=self.r.rank_candidates(self.crop)
+        self.assertEqual(results[0].source,'gradient_art')
+
+if __name__ == '__main__': unittest.main()

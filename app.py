@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image, ImageTk
 from catalog import ROOT
 from vision import detect_cards, warp
+from field_tracking import remap_results, validate_field_region
 from recognition import create_recognizer
 
 YGO_SETUP_MSG = (
@@ -42,17 +43,18 @@ def _ban_short_tag(status):
     return 'UNKNOWN'
 
 
-def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_score=.55, min_margin=0):
+def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_score=.55, min_margin=0, draw2_dir='data/draw2'):
     try:
-        from ygo_recognition import YgoRecognizer
+        from ygo_recognition import create_ygo_recognizer
     except ImportError:
         return None
-    return YgoRecognizer(
+    return create_ygo_recognizer(
         data_dir=data_dir,
         backbone=backbone,
         banlist_format=banlist_format,
         min_score=min_score,
         min_margin=min_margin,
+        draw2_dir=draw2_dir,
     )
 
 
@@ -71,6 +73,11 @@ class App:
         ygo_min_score=.55,
         ygo_min_margin=0,
         max_frame_width=1100,
+        draw2_dir='data/draw2',
+        detector_confidence=.35,
+        detector_size=640,
+        max_card_area_fraction=1.0,
+        field_region=None,
     ):
         self.root = root
         self.game = game
@@ -80,11 +87,17 @@ class App:
         if max_frame_width < 1:
             raise ValueError('max_frame_width must be positive')
         self.max_frame_width = max_frame_width
+        self.detector_confidence = detector_confidence
+        self.detector_size = detector_size
+        self.max_card_area_fraction = max_card_area_fraction
+        self.field_region = validate_field_region(field_region)
+        self.last_scan_applied = 0
+        self.last_scan_frame = None
 
         if self.is_ygo:
             root.title('TableLens | Yu-Gi-Oh!')
             self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
-                                                       ygo_min_score, ygo_min_margin)
+                                                       ygo_min_score, ygo_min_margin, draw2_dir)
             self.recognizer = None
         else:
             root.title('TableLens | Magic: The Gathering')
@@ -177,6 +190,8 @@ class App:
 
         if self.is_ygo:
             ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(8, 2))
+            self.field_count = tk.StringVar(value='0 regions | 0 identified | 0 unknown')
+            ttk.Label(side, textvariable=self.field_count).pack(anchor='w')
             field_frame = ttk.Frame(side)
             field_frame.pack(fill='x', pady=(0, 8))
             self.field_list = tk.Listbox(field_frame, height=6, font=('Segoe UI', 9))
@@ -382,7 +397,12 @@ class App:
 
     def analyze(self, frame, generation):
         started = time.perf_counter()
-        points = detect_cards(frame, self.model)
+        points = detect_cards(frame, self.model, confidence=self.detector_confidence,
+                              image_size=self.detector_size, max_area_fraction=self.max_card_area_fraction)
+        if self.field_region is not None:
+            h, w = frame.shape[:2]
+            x1, y1, x2, y2 = self.field_region
+            points = [p for p in points if x1*w <= p.mean(axis=0)[0] <= x2*w and y1*h <= p.mean(axis=0)[1] <= y2*h]
         return generation, points, frame, (time.perf_counter() - started) * 1000
 
     def submit_field_scan(self):
@@ -393,27 +413,32 @@ class App:
         snapshot = self.detection_frame.copy()
         boxes = [pts.copy() for pts in self.boxes]
         generation = self.generation
+        self.last_scan_frame = self.detection_frame
         self.scan_pending = self.scan_pool.submit(self.run_field_scan, snapshot, boxes, generation)
 
     def run_field_scan(self, frame, boxes, generation):
         results = []
+        errors = []
         for pts in boxes:
             crop = warp(frame, pts)
             try:
                 hit = self.ygo_recognizer.recognize(crop)
-            except Exception:
+            except Exception as exc:
+                errors.append(str(exc))
                 hit = None
             results.append(hit)
-        return generation, results
+        return generation, frame, boxes, results, errors
 
     def refresh_field_list(self):
         if not self.is_ygo:
             return
+        identified = sum(result is not None for result in self.box_results)
+        self.field_count.set(f'{len(self.boxes)} regions | {identified} identified | {len(self.boxes)-identified} unknown')
         entries = []
         for idx, pts in enumerate(self.boxes):
             result = self.box_results[idx] if idx < len(self.box_results) else None
             if result is None:
-                entries.append((3, f'Card {idx + 1}', 'Unscanned', idx))
+                entries.append((3, f'Card {idx + 1}', 'Unknown / pending', idx))
                 continue
             fmt = self.banlist_format
             status = result.details.ban_status(fmt)
@@ -438,7 +463,7 @@ class App:
         status = result.details.ban_status(fmt)
         tag = _ban_short_tag(status)
         d = result.details
-        score_line = f'Similarity: {result.score:.1%} ({result.score:.3f})'
+        score_line = f'Match score: {result.score:.3f} (not accuracy)'
         type_line = d.card_type or '—'
         atk = d.atk if d.atk is not None else '—'
         defense = d.defense if d.defense is not None else '—'
@@ -475,10 +500,13 @@ class App:
             try:
                 generation, boxes, snapshot, ms = self.pending.result()
                 if generation == self.generation:
+                    self.box_results = remap_results(self.detection_frame, self.boxes, self.box_results, snapshot, boxes)
+                    if time.perf_counter() - self.last_scan_applied > 2.5:
+                        self.box_results = [None] * len(boxes)
                     self.boxes = boxes
                     self.detection_frame = snapshot
-                    if len(self.box_results) != len(boxes):
-                        self.box_results = [None] * len(boxes)
+                    if self.is_ygo:
+                        self.refresh_field_list()
                     if not self.video_ended:
                         extra = ''
                         if self.is_ygo and self.auto_scan_var.get():
@@ -492,10 +520,13 @@ class App:
 
         if self.is_ygo and self.scan_pending and self.scan_pending.done():
             try:
-                generation, results = self.scan_pending.result()
-                if generation == self.generation and len(results) == len(self.boxes):
-                    self.box_results = results
+                generation, snapshot, boxes, results, errors = self.scan_pending.result()
+                if generation == self.generation:
+                    self.box_results = remap_results(snapshot, boxes, results, self.detection_frame, self.boxes)
+                    self.last_scan_applied = time.perf_counter()
                     self.refresh_field_list()
+                    if errors:
+                        self.status.set("Recognition error: " + errors[0])
             except Exception:
                 pass
             self.scan_pending = None
@@ -540,7 +571,7 @@ class App:
             and self.auto_scan_var.get()
             and self.ygo_ready()
             and self.capture
-            and not self.paused
+            and (not self.paused or self.last_scan_frame is not self.detection_frame)
             and not self.scrubbing
             and now - self.last_auto_scan >= self.auto_scan_interval
         ):
@@ -579,7 +610,7 @@ class App:
                         label = f'{result.name} [{_ban_short_tag(status)}]'
                     else:
                         color = (210, 100, 240)
-                        label = 'Unscanned'
+                        label = 'Unknown / pending'
                     cv2.polylines(frame, [pts.astype(int)], True, color, 2)
                     anchor = pts.astype(int).min(axis=0)
                     cv2.putText(
@@ -743,7 +774,13 @@ if __name__ == '__main__':
     p.add_argument('--model', help='Optional trained YOLO detection weights')
     p.add_argument('--game', choices=['ygo', 'mtg'], default='ygo')
     p.add_argument('--banlist-format', choices=['tcg', 'ocg', 'goat'], default='tcg')
-    p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist', 'gradient_art'], default='dinov2')
+    p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist', 'gradient_art', 'draw2_hybrid'], default='dinov2')
+    p.add_argument('--draw2-dir', default='data/draw2')
+    p.add_argument('--video', help='Open a recorded video on startup')
+    p.add_argument('--detector-size', type=int, default=640)
+    p.add_argument('--max-card-area-fraction', type=float, default=1.0)
+    p.add_argument('--field-region', type=float, nargs=4)
+    p.add_argument('--detector-confidence', type=float, default=.35)
     p.add_argument('--ygo-data-dir', default='data/ygo')
     p.add_argument('--ygo-min-score', type=float, default=.55)
     p.add_argument('--ygo-min-margin', type=float, default=0)
@@ -754,14 +791,14 @@ if __name__ == '__main__':
     root = tk.Tk()
     try:
         if args.game == 'mtg':
-            App(
+            scanner = App(
                 root,
                 args.model,
                 backend=args.recognizer,
                 game='mtg',
             )
         else:
-            App(
+            scanner = App(
                 root,
                 args.model,
                 game='ygo',
@@ -772,6 +809,11 @@ if __name__ == '__main__':
                 ygo_min_score=args.ygo_min_score,
                 ygo_min_margin=args.ygo_min_margin,
                 max_frame_width=args.max_frame_width,
+                draw2_dir=args.draw2_dir,
+                detector_confidence=args.detector_confidence,
+                detector_size=args.detector_size,
+                max_card_area_fraction=args.max_card_area_fraction,
+                field_region=args.field_region,
             )
     except Exception as exc:
         hint = (
@@ -782,4 +824,6 @@ if __name__ == '__main__':
         messagebox.showerror('Scanner setup', str(exc) + '\n\n' + hint)
         root.destroy()
         raise
+    if args.video:
+        scanner.start(args.video, True)
     root.mainloop()
