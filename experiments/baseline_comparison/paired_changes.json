@@ -1,0 +1,44 @@
+[
+  {
+    "from": "classifier",
+    "to": "artwork",
+    "correct_gained": [
+      "paris:0:target:0",
+      "paris:1200:target:0",
+      "paris:3000:target:0",
+      "modern:600:target:3",
+      "modern:1200:target:1",
+      "modern:1200:target:2",
+      "modern:1500:target:3",
+      "modern:1800:target:2",
+      "theme-later:150:target:3",
+      "theme-later:600:target:3",
+      "theme-later:1050:target:3",
+      "theme-later:1050:target:4",
+      "theme-later:300:target:3",
+      "theme-later:300:target:4",
+      "theme-later:900:target:2"
+    ],
+    "correct_lost": []
+  },
+  {
+    "from": "artwork",
+    "to": "geometry",
+    "correct_gained": [
+      "fourth:0:target:0",
+      "fourth:300:target:0",
+      "fourth:1200:target:0"
+    ],
+    "correct_lost": []
+  },
+  {
+    "from": "geometry",
+    "to": "full",
+    "correct_gained": [
+      "theme-later:150:target:4",
+      "theme-later:600:target:4",
+      "theme-later:900:target:3"
+    ],
+    "correct_lost": []
+  }
+]

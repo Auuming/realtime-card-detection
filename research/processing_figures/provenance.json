@@ -1,0 +1,50 @@
+{
+  "source": {
+    "file": "gameplay-theme-later-cfr.mp4",
+    "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+    "approximate_start_seconds": 240,
+    "transcode": "Constant 30fps; label frame numbers refer to transcoded clip."
+  },
+  "frame": 150,
+  "card_id": 38517737,
+  "polygon": [
+    [
+      571,
+      490
+    ],
+    [
+      762,
+      532
+    ],
+    [
+      721,
+      652
+    ],
+    [
+      524,
+      615
+    ]
+  ],
+  "warp_dimensions": [
+    252,
+    352
+  ],
+  "artwork_region": [
+    0.16,
+    0.73,
+    0.09,
+    0.91
+  ],
+  "gradient_input_size": [
+    48,
+    48
+  ],
+  "gaussian_kernel": [
+    3,
+    3
+  ],
+  "gaussian_sigma": 0,
+  "noise_added": false,
+  "difference_gain_display_only": 8,
+  "note": "Illustration only. No augmented/noisy cases added to comparison. Grayscale/blur are on the classical artwork branch; classifier uses RGB."
+}

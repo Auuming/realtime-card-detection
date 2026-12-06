@@ -1,0 +1,180 @@
+{
+  "rows": [
+    {
+      "variant": "classifier",
+      "known_targets": 48,
+      "correct": 26,
+      "wrong": 0,
+      "unknown_or_missed": 22,
+      "correct_rate": 0.5416666666666666,
+      "accepted_known_precision": 1.0,
+      "identity_macro_recall": 0.5483766233766234,
+      "oracle_correct": 23,
+      "background_false_accepts": 0,
+      "background_crops": 56,
+      "median_ms_per_detected_crop": 142.32116646599025,
+      "p95_ms_per_detected_crop": 146.32696899934672,
+      "common_support_correct": 26,
+      "common_support_total": 44
+    },
+    {
+      "variant": "artwork",
+      "known_targets": 48,
+      "correct": 41,
+      "wrong": 0,
+      "unknown_or_missed": 7,
+      "correct_rate": 0.8541666666666666,
+      "accepted_known_precision": 1.0,
+      "identity_macro_recall": 0.8311688311688311,
+      "oracle_correct": 47,
+      "background_false_accepts": 0,
+      "background_crops": 56,
+      "median_ms_per_detected_crop": 156.7705415072851,
+      "p95_ms_per_detected_crop": 164.6797817957122,
+      "common_support_correct": 37,
+      "common_support_total": 44
+    },
+    {
+      "variant": "geometry",
+      "known_targets": 48,
+      "correct": 44,
+      "wrong": 0,
+      "unknown_or_missed": 4,
+      "correct_rate": 0.9166666666666666,
+      "accepted_known_precision": 1.0,
+      "identity_macro_recall": 0.8701298701298701,
+      "oracle_correct": 47,
+      "background_false_accepts": 0,
+      "background_crops": 56,
+      "median_ms_per_detected_crop": 157.9907500417903,
+      "p95_ms_per_detected_crop": 186.3281772530172,
+      "common_support_correct": 40,
+      "common_support_total": 44
+    },
+    {
+      "variant": "full",
+      "known_targets": 48,
+      "correct": 47,
+      "wrong": 0,
+      "unknown_or_missed": 1,
+      "correct_rate": 0.9791666666666666,
+      "accepted_known_precision": 1.0,
+      "identity_macro_recall": 0.9090909090909091,
+      "oracle_correct": 47,
+      "background_false_accepts": 0,
+      "background_crops": 56,
+      "median_ms_per_detected_crop": 169.8356459964998,
+      "p95_ms_per_detected_crop": 445.00325026456267,
+      "common_support_correct": 43,
+      "common_support_total": 44
+    }
+  ],
+  "paired_changes": [
+    {
+      "from": "classifier",
+      "to": "artwork",
+      "correct_gained": [
+        "paris:0:target:0",
+        "paris:1200:target:0",
+        "paris:3000:target:0",
+        "modern:600:target:3",
+        "modern:1200:target:1",
+        "modern:1200:target:2",
+        "modern:1500:target:3",
+        "modern:1800:target:2",
+        "theme-later:150:target:3",
+        "theme-later:600:target:3",
+        "theme-later:1050:target:3",
+        "theme-later:1050:target:4",
+        "theme-later:300:target:3",
+        "theme-later:300:target:4",
+        "theme-later:900:target:2"
+      ],
+      "correct_lost": []
+    },
+    {
+      "from": "artwork",
+      "to": "geometry",
+      "correct_gained": [
+        "fourth:0:target:0",
+        "fourth:300:target:0",
+        "fourth:1200:target:0"
+      ],
+      "correct_lost": []
+    },
+    {
+      "from": "geometry",
+      "to": "full",
+      "correct_gained": [
+        "theme-later:150:target:4",
+        "theme-later:600:target:4",
+        "theme-later:900:target:3"
+      ],
+      "correct_lost": []
+    }
+  ],
+  "dataset": {
+    "frames": 25,
+    "queries": {
+      "detected": 102,
+      "negative": 56,
+      "oracle": 48
+    },
+    "known_identity_observations": 48,
+    "unique_known_identities": 11,
+    "classifier_supported_known_ids": [
+      7084129,
+      37818794,
+      38517737,
+      41721210,
+      42141493,
+      47222536,
+      58820923,
+      60709218,
+      89631139,
+      98645731
+    ],
+    "outside_classifier_vocabulary": [
+      14965712
+    ],
+    "coverage_note": "Report both all targets and the common classifier-supported subset; artwork can extend coverage beyond the fixed neural vocabulary.",
+    "known_identities_with_reference_images": 7,
+    "identity_unverified_targets": 37,
+    "sources": {
+      "theme": {
+        "file": "gameplay-theme.mp4",
+        "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+        "approximate_source_start_seconds": 120
+      },
+      "paris": {
+        "file": "gameplay-paris.mp4",
+        "url": "https://www.youtube.com/watch?v=LD8OVw9tqnw",
+        "approximate_source_start_seconds": 300
+      },
+      "modern": {
+        "file": "gameplay-modern-cfr.mp4",
+        "url": "https://www.youtube.com/watch?v=R-hJ7ufHCQc",
+        "approximate_source_start_seconds": 240,
+        "transcode": "ffmpeg fps=30 H.264 CRF18"
+      },
+      "fourth": {
+        "file": "gameplay-fourth-cfr.mp4",
+        "url": "https://www.youtube.com/watch?v=bKKaSP5zNN0",
+        "approximate_start_seconds": 300,
+        "transcode": "Decoded then encoded at constant 30fps; labels reference CFR frames."
+      },
+      "theme-later": {
+        "file": "gameplay-theme-later-cfr.mp4",
+        "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+        "approximate_start_seconds": 240,
+        "transcode": "Constant 30fps; label frame numbers refer to transcoded clip."
+      }
+    }
+  },
+  "detector_latency": {
+    "samples": 25,
+    "median_ms": 391.97950006928295,
+    "p95_ms": 415.4510083608329
+  },
+  "repeat_prediction_disagreements": []
+}

@@ -14,11 +14,17 @@ import numpy as np
 from ygo_recognition import YgoRecognizer, YgoRecognitionResult, artwork_gradients, normalized
 
 
+COMPARISON_VARIANTS = ("classifier", "artwork", "geometry", "full")
+
+
 class Draw2HybridRecognizer:
     backbone = "draw2_hybrid"
 
     def __init__(self, data_dir="data/ygo", model_dir="data/draw2", banlist_format="tcg",
-                 min_score=.35, min_margin=.08, classifier_min_score=.5, classifier_min_margin=.2):
+                 min_score=.35, min_margin=.08, classifier_min_score=.5, classifier_min_margin=.2, variant="full"):
+        if variant not in COMPARISON_VARIANTS:
+            raise ValueError(f"Unknown comparison variant: {variant}")
+        self.variant = variant
         self.gradient = YgoRecognizer(data_dir, "gradient_art", banlist_format, min_score, min_margin)
         self.data_dir = self.gradient.data_dir
         self.cards = self.gradient.cards
@@ -81,13 +87,15 @@ class Draw2HybridRecognizer:
         if not self.is_ready() or crop_bgr.size == 0 or top_k < 1:
             return []
         neural = self._classify(crop_bgr, max(2, top_k))
-        # A small fixed crop-layout search tolerates different print layouts and
-        # tight oriented boxes. Matrix lookup is batched; no reference rebuilding.
-        vectors = [normalized(artwork_gradients(image, (top, bottom, side, 1-side)))
-                   for image in [crop_bgr, cv2.rotate(crop_bgr, cv2.ROTATE_180)]
-                   for top in [.12, .16, .20] for bottom in [.69, .73, .77]
-                   for side in [.06, .09, .12]]
-        gradient = self.gradient.rank_vectors(vectors, max(2, top_k))
+        gradient = []
+        if self.variant != "classifier":
+            # A small fixed crop-layout search tolerates different print layouts and
+            # tight oriented boxes. Matrix lookup is batched; no reference rebuilding.
+            vectors = [normalized(artwork_gradients(image, (top, bottom, side, 1-side)))
+                       for image in [crop_bgr, cv2.rotate(crop_bgr, cv2.ROTATE_180)]
+                       for top in [.12, .16, .20] for bottom in [.69, .73, .77]
+                       for side in [.06, .09, .12]]
+            gradient = self.gradient.rank_vectors(vectors, max(2, top_k))
         confident = neural[0][1] >= self.classifier_min_score and (
             len(neural) < 2 or neural[0][1] - neural[1][1] >= self.classifier_min_margin)
         if confident:
@@ -95,17 +103,19 @@ class Draw2HybridRecognizer:
             # prediction outside this metadata catalog.
             if neural[0][0] not in self.cards:
                 return []
-            edge_hit = self.gradient.accept_candidates(gradient)
+            edge_hit = self.gradient.accept_candidates(gradient) if gradient else None
             if edge_hit is not None and edge_hit.score >= .60 and edge_hit.card_id != neural[0][0]:
                 return []
             return [YgoRecognitionResult(card_id, self.cards[card_id].name, score,
                                          self.cards[card_id], "draw2_classifier")
                     for card_id, score in neural if card_id in self.cards][:top_k]
+        if self.variant == "classifier":
+            return []
         # Sleeve/padding can obscure the classifier even when artwork search
         # has the right hypothesis. Require agreement in two bounded inner views
         # plus the separately indexed artwork descriptor; keep strong neural
         # acceptance thresholds unchanged.
-        if gradient and gradient[0].score >= .35:
+        if self.variant == "full" and gradient and gradient[0].score >= .35:
             h, w = crop_bgr.shape[:2]
             def inner_view(fraction):
                 y, x = max(1, round(h*fraction)), max(1, round(w*fraction))
@@ -121,7 +131,7 @@ class Draw2HybridRecognizer:
                                                  "draw2_consensus")]
         # A low-score neural candidate may still have convincing local feature
         # geometry against a cached reference. No image is fetched at runtime.
-        if neural[0][1] >= .01 and neural[0][1] - neural[1][1] >= .005:
+        if self.variant in ("geometry", "full") and neural[0][1] >= .01 and neural[0][1] - neural[1][1] >= .005:
             details = self.cards.get(neural[0][0])
             if details is not None and details.image_path:
                 reference = cv2.imread(str(details.image_path))

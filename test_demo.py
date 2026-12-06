@@ -52,6 +52,7 @@ class HybridFixture:
 
     def setUp(self):
         self.r = object.__new__(Draw2HybridRecognizer)
+        self.r.variant = "full"
         self.r.cards = {i: parse_card({'id':i,'name':str(i),'type':'Monster'}) for i in [1,2]}
         self.r.is_ready = lambda: True
         self.r.classifier_min_score=.5; self.r.classifier_min_margin=.2

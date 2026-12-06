@@ -1,5 +1,9 @@
 # TableLens
 
+## Baseline comparison and five-paper review
+
+Branch `codex/baseline-comparison-paper-review` adds a controlled B0–B3 ablation on identical real-footage crops. See [measured results, graphs and reproduction commands](experiments/baseline_comparison/README.md), the [five-paper review in Thai](research/related_work_th.md), and [before/after evidence for three image-processing methods](research/image_processing_th.md). The default demo remains the full hybrid pipeline.
+
 ## Real-footage demo preset
 
 The `codex/ygo-video-validation` branch includes a DRAW2 oriented detector and guarded classifier, with cached artwork/geometry verification. See [demo setup and measured limitations](validation/DEMO_GUIDE.md).

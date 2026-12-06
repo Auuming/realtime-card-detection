@@ -1,0 +1,79 @@
+{
+  "papers": [
+    {
+      "key": "dosovitskiy2021vit",
+      "title": "An Image is Worth 16x16 Words: Transformers for Image Recognition at Scale",
+      "year": 2021,
+      "venue": "ICLR",
+      "url": "https://arxiv.org/abs/2010.11929",
+      "pdf": "https://arxiv.org/pdf/2010.11929",
+      "read_sections": [
+        "3.1",
+        "4",
+        "Table 2"
+      ],
+      "role": "Architecture behind classifier; does not validate DRAW2 weights or our card accuracy"
+    },
+    {
+      "key": "oquab2024dinov2",
+      "title": "DINOv2: Learning Robust Visual Features without Supervision",
+      "year": 2024,
+      "preprint_year": 2023,
+      "venue": "TMLR",
+      "url": "https://openreview.net/forum?id=a68SUt6zFt",
+      "pdf": "https://arxiv.org/pdf/2304.07193",
+      "read_sections": [
+        "Abstract/introduction",
+        "data curation",
+        "Table 4",
+        "Table 6"
+      ],
+      "role": "Original project embedding retrieval alternative; not one of the four new ablation variants"
+    },
+    {
+      "key": "lowe2004sift",
+      "title": "Distinctive Image Features from Scale-Invariant Keypoints",
+      "year": 2004,
+      "venue": "IJCV 60(2), 91-110",
+      "url": "https://doi.org/10.1023/B:VISI.0000029664.99615.94",
+      "pdf": "https://www.cs.ubc.ca/~lowe/papers/ijcv04.pdf",
+      "read_sections": [
+        "3-6",
+        "7.1"
+      ],
+      "role": "Distinctiveness, nearest-neighbor ambiguity and geometry; SIFT itself is not evaluated"
+    },
+    {
+      "key": "rublee2011orb",
+      "title": "ORB: An Efficient Alternative to SIFT or SURF",
+      "year": 2011,
+      "venue": "ICCV, 2564-2571",
+      "url": "https://doi.org/10.1109/ICCV.2011.6126544",
+      "pdf": "https://sites.cc.gatech.edu/computing/classes/AY2024/cs4475_summer/images/ORB_an_efficient_alternative_to_SIFT_or_SURF.pdf",
+      "read_sections": [
+        "3",
+        "4",
+        "6.1",
+        "6.2"
+      ],
+      "role": "Local descriptor used in geometry verification; original timing is not our timing"
+    },
+    {
+      "key": "bendale2016openmax",
+      "title": "Towards Open Set Deep Networks",
+      "year": 2016,
+      "venue": "CVPR, 1563-1572",
+      "url": "https://www.cv-foundation.org/openaccess/content_cvpr_2016/html/Bendale_Towards_Open_Set_CVPR_2016_paper.html",
+      "pdf": "https://www.cv-foundation.org/openaccess/content_cvpr_2016/papers/Bendale_Towards_Open_Set_CVPR_2016_paper.pdf",
+      "read_sections": [
+        "2",
+        "Algorithms 1-2",
+        "Figure 3",
+        "Evaluation"
+      ],
+      "role": "Motivation for rejection evaluation; OpenMax is not implemented"
+    }
+  ],
+  "review_language": "Thai",
+  "review_scope": "Primary-paper review, not experimental reproduction; paper metrics separate from project metrics"
+}
