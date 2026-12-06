@@ -1,64 +1,59 @@
-# TableLens — Yu-Gi-Oh! & MTG Tabletop Card & Banlist Scanner
+# TableLens
 
-## Yu-Gi-Oh! Quickstart (Dec 9 Presentation Branch: `feat/yugioh-banlist-scaffold`)
+TableLens detects tabletop cards from a camera or video. Yu-Gi-Oh! mode uses DINOv2 for card identification and shows the selected format's banlist status. The legacy MTG mode uses CollectorVision.
 
-**Setup (1 camera = 1 player field):**
-```bash
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .\.venv\Scripts\activate
-pip install -r requirements-ygo.txt
-# Optional for DINOv2 / CLIP embeddings:
-# pip install torch torchvision open-clip-torch
+## Yu-Gi-Oh! quickstart on Windows
+
+Clone `main` and create a virtual environment with a 64-bit Python installation that includes Tk. These commands install the CPU build of PyTorch.
+
+```powershell
+git clone --branch main https://github.com/Auuming/realtime-card-detection.git
+Set-Location .\realtime-card-detection
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+.\.venv\Scripts\python.exe -m pip install -r requirements-ygo.txt
 ```
 
-**4-Person Workflow Commands:**
-1. **Person 1 — Download YGO Catalog + Build Embedding Index (`ygo_catalog.py`, `ygo_recognition.py`):**
-   ```bash
-   # Download demo deck cards by name + general pool (banlist cards included automatically)
-   python ygo_catalog.py --names "Pot of Greed,Dark Magician,Blue-Eyes White Dragon"
-   python ygo_catalog.py --download --limit 1000
-   # Build pretrained embedding index (no classifier training needed!)
-   python ygo_recognition.py --build-index --data-dir data/ygo --backbone dinov2
-   # Lightweight fallback without PyTorch: --backbone color_hist
-   ```
-2. **Person 2 — Train YOLO Card Detector (`train.py`):**
-   ```bash
-   python train.py generate --source ygo --count 2000 --backgrounds path/to/playmat-photos
-   python train.py train --data data/synthetic/dataset.yaml --device 0 --epochs 60 --batch 4 --imgsz 640
-   ```
-3. **Person 3 — Run Tabletop App with Auto-Scan & Banlist Highlight (`app.py`):**
-   ```bash
-   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan
-   # Plug in trained YOLO weights once ready:
-   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan --model runs/card_detector/weights/best.pt
-   ```
-   - **Border colors:** Red = `Forbidden`, Orange = `Limited` / `Semi-Limited`, Green = `Unlimited`, Purple = unscanned.
-   - **Side panel:** Field Cards summary + click any card for Image, Name, Banlist badge, Type/ATK/DEF/Level, and full Effect (`desc`).
-4. **Person 4 — Evaluate on Labeled Photos (`evaluate.py`):**
-   ```bash
-   # CSV columns: image_path,expected_card_id,expected_ban_status
-   python evaluate.py --csv data/ygo/test_labels.csv --backbone dinov2 --banlist-format tcg
-   ```
+Copy these demo assets into the clone:
+
+| Path | Contents |
+| --- | --- |
+| `data/best.pt` | Trained YOLO26n checkpoint with one class, `card`. |
+| `data/ygo/` | Full Yu-Gi-Oh! catalog folder, including `catalog.json`, `images/`, `index_dinov2.npy`, and `index_dinov2_ids.json`. |
+| `data/torch/` (optional) | Cached DINOv2 code and weights for offline recognition after dependency setup. |
+
+From the repository root, run:
+
+```powershell
+$env:TORCH_HOME = Join-Path $PWD 'data\torch'
+.\run.ps1 --game ygo --model .\data\best.pt --backbone dinov2 --banlist-format tcg --auto-scan
+```
+
+Use **Camera / stream** with source `0` for the default webcam, or **Open video** for a recording. When the DINOv2 cache is missing, the first recognition needs an internet connection. The prepared catalog and checkpoint are ready to use without rebuilding the index or training.
+
+### Yu-Gi-Oh! detection and recognition
+
+YOLO26n supplies card boxes. OpenCV applies grayscale conversion, Gaussian blur, and Canny edge detection within each box to refine its four corners. If refinement fails, the app uses the original box. Perspective correction produces a 252 × 352 portrait crop. DINOv2 compares upright and upside-down embeddings with the local reference index, then the app uses the matched card ID to look up its TCG restriction. Omit `--model .\data\best.pt` to run the OpenCV contour baseline.
 
 ---
 
-## Original MTG Notes (still supported via `--game mtg`)
+## Legacy MTG mode
 
 Video/webcam → live card borders → click one card → identify it → show its image, name, mana cost, type, and rules text. Video and borders continue updating while details load.
 
 ## What is ready
 
-- CollectorVision pretrained corner model and embedding model are installed. Its MTG/Scryfall catalog contains **114,829 reference faces** at setup time. Recognition is no longer limited to the six starter cards.
+- MTG setup downloads the pretrained CollectorVision corner and embedding models and installs a compatible Scryfall reference catalog.
 - Click-only recognition, upright/upside-down search, ambiguity rejection, Scryfall detail/image downloads, local caching, and the side panel are implemented and checked.
 - A contour detector supplies borders now. It works best with separated, fully visible cards and clear edges.
-- Trained YOLO weights can be connected with `--model`. **YOLO has not been trained.** Training/data-generation scripts are included for later use.
+- Trained YOLO weights can be connected with `--model`. The MTG checks used the contour baseline. Training/data-generation scripts are included for later use.
 - Independent real gameplay evaluation is still needed. Catalog coverage does not guarantee identification of every printing, language, artwork, new release, foil, tiny card, or occluded card.
 
 ## Run the app
 
 ```powershell
 .\setup.ps1  # First run from the cloned repository folder
-.\run.ps1
+.\run.ps1 --game mtg
 ```
 
 Setup creates the local `.venv` and downloads the pretrained models and MTG catalog. The launcher uses that `.venv` for subsequent runs. Enter `0` and click **Camera / stream** for the default webcam; try `1` for another camera. Use **Open video** for MP4/AVI/MOV/MKV. You can enter direct RTSP/HTTP video URLs; YouTube webpage URLs are not direct feeds. Codec and remote-stream compatibility depend on OpenCV and the source.
@@ -71,11 +66,11 @@ Recognition runs locally after setup. The first lookup of an uncached card needs
 
 ## Reinstall / another computer
 
-Use 64-bit Python with Tk support. This installation was checked with Python 3.13.9, Windows, and CPU ONNX Runtime.
+Use 64-bit Python with Tk support.
 
 ```powershell
 .\setup.ps1
-.\run.ps1
+.\run.ps1 --game mtg
 ```
 
 Manual equivalent:
@@ -84,14 +79,12 @@ Manual equivalent:
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-collectorvision.txt
 .\.venv\Scripts\python.exe recognition.py --prepare
-.\.venv\Scripts\python.exe app.py
+.\.venv\Scripts\python.exe app.py --game mtg
 ```
 
 CollectorVision is pinned to commit `8b295ab80a997766afc00c640a616c1f2716df21`. The archive URL avoids requiring Git during setup. Preparation installs a compatible MTG/Scryfall snapshot and resolves its required pretrained embedding model. Run `recognition.py --prepare` again to explicitly check for catalog updates. Normal app startup uses the locally installed snapshot with `offline=True`.
 
 Models, catalog, Hugging Face cache, and details default to this project's `data/`. Keep it for offline reuse. Recreate `.venv` on another machine. The upstream source archive and example photographs are retained in `data/vendor/` for provenance/testing.
-
-CPU ONNX inference is used in this environment. The detected GPU is a GTX 1650 with 4096 MiB VRAM. Its CUDA training setup has not been validated. Existing Anaconda PyTorch reported conflicting OpenMP libraries; use the project environment for additional setup.
 
 ## Architecture
 
@@ -113,7 +106,7 @@ The corner model refines the clicked region. When it returns no valid card, the 
 The ORB baseline remains available:
 
 ```powershell
-.\run.ps1 --recognizer orb
+.\run.ps1 --game mtg --recognizer orb
 ```
 
 Its six-image gallery is managed by `catalog.py` and is separate from CollectorVision's embedding catalog. You do not need to download every full-resolution card image to use CollectorVision.
@@ -125,7 +118,7 @@ Install the optional dependencies and a CUDA-enabled PyTorch build matching your
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements-gpu.txt
 .\.venv\Scripts\python.exe -c "import torch; print(torch.cuda.is_available())"
-.\run.ps1 --model runs/card_detector/weights/best.pt
+.\run.ps1 --game mtg --model runs/card_detector/weights/best.pt
 ```
 
 Use one YOLO class: `card`, ID `0`. The detector localizes cards; CollectorVision identifies them. There is no separate detector class for each MTG identity. Supplying weights only loads them; it does not start training.
@@ -138,7 +131,7 @@ Later, train your labeled real dataset:
 
 Reduce batch size to 2 or 1 if memory is insufficient. Training starts from `yolo11n.pt` at image size 960. **This command was not run.** YOLO boxes are axis-aligned; selected-card recognition handles corner refinement. Occlusion still needs evaluation.
 
-Suggested dataset structure:
+Place the dataset YAML at the root of the dataset directory. The split paths below are relative to that directory.
 
 ```text
 data/real/
@@ -148,7 +141,6 @@ data/real/
 ```
 
 ```yaml
-path: E:/Chula/2110433 computer vision/project/data/real
 train: images/train
 val: images/val
 test: images/test
