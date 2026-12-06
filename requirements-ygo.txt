@@ -1,0 +1,13 @@
+# Yu-Gi-Oh! TableLens (Auto-Scan + banlist) — lightweight runtime deps.
+# Install PyTorch separately for your platform (CPU/CUDA/MPS), then optional CLIP/DINO backends.
+
+opencv-python
+numpy
+pillow
+requests
+ultralytics
+
+# Embedding backbones (install as needed for ygo_recognition --build-index / inference):
+# torch
+# torchvision
+# open-clip-torch

@@ -7,17 +7,35 @@ import cv2
 import numpy as np
 from catalog import ROOT, DATA
 
-def generate(output, count, backgrounds=None, seed=42):
-    rng = np.random.default_rng(seed)
-    random.seed(seed)
-    records = json.loads((DATA/'cards.json').read_text('utf-8'))
+def _load_card_groups(source: str, ygo_dir: Path):
     groups = {}
+    if source == 'ygo':
+        img_dir = ygo_dir / 'images'
+        if not img_dir.exists():
+            raise ValueError(f'YGO images directory not found: {img_dir}. Run ygo_catalog.py --download first.')
+        for path in sorted(img_dir.glob('*')):
+            if path.suffix.lower() not in {'.jpg', '.jpeg', '.png', '.webp'}:
+                continue
+            image = cv2.imread(str(path))
+            if image is not None:
+                groups.setdefault(path.stem, []).append(image)
+        return groups
+
+    records = json.loads((DATA / 'cards.json').read_text('utf-8'))
     for c in records.values():
-        image = cv2.imread(str(ROOT/c['image']))
+        image = cv2.imread(str(ROOT / c['image']))
         if image is not None:
             groups.setdefault(c.get('oracle_id') or c['id'], []).append(image)
+    return groups
+
+
+def generate(output, count, backgrounds=None, seed=42, source='ygo', ygo_dir=None):
+    rng = np.random.default_rng(seed)
+    random.seed(seed)
+    ygo_dir = Path(ygo_dir) if ygo_dir else (DATA / 'ygo')
+    groups = _load_card_groups(source, ygo_dir)
     if len(groups) < 2:
-        raise ValueError('Download at least two distinct Oracle card identities first.')
+        raise ValueError(f'Download at least two distinct {source.upper()} card images first.')
     # Hold out identities to measure detector generalization to unseen artwork.
     identities = list(groups)
     random.shuffle(identities)
@@ -66,17 +84,20 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest='command',required=True)
     gen = sub.add_parser('generate')
+    gen.add_argument('--source',choices=['ygo','mtg'],default='ygo',help='Card image source (default: ygo)')
+    gen.add_argument('--ygo-dir',type=Path,default=DATA/'ygo',help='Yu-Gi-Oh! data directory containing images/')
     gen.add_argument('--output',type=Path,default=DATA/'synthetic')
     gen.add_argument('--count',type=int,default=2000)
     gen.add_argument('--backgrounds',type=Path,help='Folder of your own tabletop/playmat photos')
     train = sub.add_parser('train')
     train.add_argument('--data',default=str(DATA/'synthetic/dataset.yaml'))
-    train.add_argument('--device',default='0')
+    train.add_argument('--device',default='0',help='0 (CUDA), mps (Apple Silicon), or cpu')
     train.add_argument('--epochs',type=int,default=60)
     train.add_argument('--batch',type=int,default=4)
+    train.add_argument('--imgsz',type=int,default=640,help='Training image size (640 fast, 960 sharper)')
     args = p.parse_args()
     if args.command == 'generate':
-        generate(args.output,args.count,args.backgrounds)
+        generate(args.output,args.count,args.backgrounds,source=args.source,ygo_dir=args.ygo_dir)
     else:
         from ultralytics import YOLO
-        YOLO('yolo11n.pt').train(data=args.data,epochs=args.epochs,imgsz=960,batch=args.batch,device=args.device,project=str(ROOT/'runs'),name='card_detector')
+        YOLO('yolo11n.pt').train(data=args.data,epochs=args.epochs,imgsz=args.imgsz,batch=args.batch,device=args.device,project=str(ROOT/'runs'),name='card_detector')

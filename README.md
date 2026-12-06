@@ -1,4 +1,48 @@
-# TableLens — Magic: The Gathering tabletop scanner
+# TableLens — Yu-Gi-Oh! & MTG Tabletop Card & Banlist Scanner
+
+## Yu-Gi-Oh! Quickstart (Dec 9 Presentation Branch: `feat/yugioh-banlist-scaffold`)
+
+**Setup (1 camera = 1 player field):**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .\.venv\Scripts\activate
+pip install -r requirements-ygo.txt
+# Optional for DINOv2 / CLIP embeddings:
+# pip install torch torchvision open-clip-torch
+```
+
+**4-Person Workflow Commands:**
+1. **Person 1 — Download YGO Catalog + Build Embedding Index (`ygo_catalog.py`, `ygo_recognition.py`):**
+   ```bash
+   # Download demo deck cards by name + general pool (banlist cards included automatically)
+   python ygo_catalog.py --names "Pot of Greed,Dark Magician,Blue-Eyes White Dragon"
+   python ygo_catalog.py --download --limit 1000
+   # Build pretrained embedding index (no classifier training needed!)
+   python ygo_recognition.py --build-index --data-dir data/ygo --backbone dinov2
+   # Lightweight fallback without PyTorch: --backbone color_hist
+   ```
+2. **Person 2 — Train YOLO Card Detector (`train.py`):**
+   ```bash
+   python train.py generate --source ygo --count 2000 --backgrounds path/to/playmat-photos
+   python train.py train --data data/synthetic/dataset.yaml --device 0 --epochs 60 --batch 4 --imgsz 640
+   ```
+3. **Person 3 — Run Tabletop App with Auto-Scan & Banlist Highlight (`app.py`):**
+   ```bash
+   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan
+   # Plug in trained YOLO weights once ready:
+   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan --model runs/card_detector/weights/best.pt
+   ```
+   - **Border colors:** Red = `Forbidden`, Orange = `Limited` / `Semi-Limited`, Green = `Unlimited`, Purple = unscanned.
+   - **Side panel:** Field Cards summary + click any card for Image, Name, Banlist badge, Type/ATK/DEF/Level, and full Effect (`desc`).
+4. **Person 4 — Evaluate on Labeled Photos (`evaluate.py`):**
+   ```bash
+   # CSV columns: image_path,expected_card_id,expected_ban_status
+   python evaluate.py --csv data/ygo/test_labels.csv --backbone dinov2 --banlist-format tcg
+   ```
+
+---
+
+## Original MTG Notes (still supported via `--game mtg`)
 
 Video/webcam → live card borders → click one card → identify it → show its image, name, mana cost, type, and rules text. Video and borders continue updating while details load.
 
@@ -20,6 +64,8 @@ Video/webcam → live card borders → click one card → identify it → show i
 Setup creates the local `.venv` and downloads the pretrained models and MTG catalog. The launcher uses that `.venv` for subsequent runs. Enter `0` and click **Camera / stream** for the default webcam; try `1` for another camera. Use **Open video** for MP4/AVI/MOV/MKV. You can enter direct RTSP/HTTP video URLs; YouTube webpage URLs are not direct feeds. Codec and remote-stream compatibility depend on OpenCV and the source.
 
 Purple borders mark detected regions. Click inside one to load its details. Details remain visible until another click or source change. **Pause / resume** freezes playback for inspection.
+
+The selected video crop appears immediately. Local recognition displays the name without waiting for Scryfall; metadata and the reference image load in a separate background worker. The panel labels the video crop and replaces it with the reference image when ready. Cached images are reused, failed requests have a 60-second retry cooldown, and **Retry image / details** explicitly retries sooner. Interactive requests use 3-second connect and 6-second read timeouts; those are per-request/socket timeouts, not a total loading deadline. New clicks and seeks discard the previous selection's display requests.
 
 Recognition runs locally after setup. The first lookup of an uncached card needs internet for its rules and reference image. Later lookups reuse `data/details/`. Download failure preserves the recognized name with a missing-details message. Cached rules do not automatically refresh; remove the relevant cached JSON/image files for an explicit refresh.
 
@@ -126,6 +172,7 @@ Bulk imports accept JSON arrays/JSONL, optionally gzip, and reuse downloaded ima
 .\.venv\Scripts\python.exe verify_collector.py
 .\.venv\Scripts\python.exe verify_app.py
 .\.venv\Scripts\python.exe verify_offline.py
+.\.venv\Scripts\python.exe verify_image_loading.py
 ```
 
 - Unit checks: multi-card localization, tapped/portrait warps, blank rejection, double-face details, and network failure handling.
