@@ -1,6 +1,7 @@
 """TableLens desktop scanner. All camera/video processing stays local."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 import time
 import tkinter as tk
 from tkinter import filedialog, ttk, messagebox
@@ -11,12 +12,76 @@ from catalog import ROOT
 from vision import detect, warp
 from recognition import create_recognizer
 
+YGO_SETUP_MSG = (
+    'Run ygo_catalog.py & ygo_recognition.py --build-index first.\n\n'
+    'Then open a webcam or video and use Auto-Scan to highlight banlist status on the field.'
+)
+
+BAN_PRIORITY = {'Forbidden': 0, 'Limited': 1, 'Semi-Limited': 2, 'Unlimited': 3}
+
+
+def _ban_border_bgr(status):
+    if status == 'Forbidden':
+        return (0, 0, 255)
+    if status in ('Limited', 'Semi-Limited'):
+        return (0, 165, 255)
+    if status == 'Unlimited':
+        return (0, 200, 0)
+    return (210, 100, 240)
+
+
+def _ban_short_tag(status):
+    if status == 'Forbidden':
+        return 'FORBIDDEN'
+    if status == 'Limited':
+        return 'LIMITED'
+    if status == 'Semi-Limited':
+        return 'SEMI-LIMITED'
+    if status == 'Unlimited':
+        return 'OK'
+    return 'UNKNOWN'
+
+
+def _load_ygo_recognizer(backbone, banlist_format):
+    try:
+        from ygo_recognition import YgoRecognizer
+    except ImportError:
+        return None
+    return YgoRecognizer(
+        data_dir='data/ygo',
+        backbone=backbone,
+        banlist_format=banlist_format,
+    )
+
+
 class App:
-    def __init__(self, root, model=None, backend='collectorvision', recognizer=None):
+    def __init__(
+        self,
+        root,
+        model=None,
+        backend='collectorvision',
+        recognizer=None,
+        game='mtg',
+        banlist_format='tcg',
+        backbone='dinov2',
+        auto_scan=False,
+    ):
         self.root = root
-        root.title('TableLens | Magic: The Gathering')
+        self.game = game
+        self.is_ygo = game == 'ygo'
+        self.banlist_format = banlist_format
+        self.backbone = backbone
+
+        if self.is_ygo:
+            root.title('TableLens | Yu-Gi-Oh!')
+            self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format)
+            self.recognizer = None
+        else:
+            root.title('TableLens | Magic: The Gathering')
+            self.ygo_recognizer = None
+            self.recognizer = recognizer or create_recognizer(backend, defer_details=True)
+
         root.geometry('1280x850')
-        self.recognizer = recognizer or create_recognizer(backend, defer_details=True)
         self.model = None
         if model:
             from ultralytics import YOLO
@@ -28,25 +93,33 @@ class App:
         self.pending = None
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.detail_pool = ThreadPoolExecutor(max_workers=1)
+        self.scan_pool = ThreadPoolExecutor(max_workers=1) if self.is_ygo else None
         self.detail_pending = None
+        self.scan_pending = None
         self.asset_pool = ThreadPoolExecutor(max_workers=1)
         self.asset_pending = None
         self.selected_key = None
         self.selected_score = 0
         self.displayed_card = None
+        self.ygo_selected = None
         self.selection_token = 0
         self.preview_photo = None
+        self.detail_photo = None
         self.detection_frame = None
         self.frame = None
         self.boxes = []
+        self.box_results = []
         self.last_submit = 0
         self.last_read = 0
-        self.interval = 1/30
+        self.last_auto_scan = 0
+        self.auto_scan_interval = 1.0
+        self.interval = 1 / 30
         self.video_fps = 0
         self.video_frames = 0
         self.video_frame = -1
         self.video_ended = False
         self.scrubbing = False
+
         bar = ttk.Frame(root, padding=10)
         bar.pack(fill='x')
         ttk.Label(bar, text='TABLELENS', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
@@ -55,6 +128,26 @@ class App:
         ttk.Button(bar, text='Camera / stream', command=self.open_source).pack(side='left', padx=4)
         ttk.Button(bar, text='Open video', command=self.open_file).pack(side='left', padx=4)
         ttk.Button(bar, text='Pause / resume', command=self.toggle).pack(side='left', padx=4)
+
+        if self.is_ygo:
+            self.auto_scan_var = tk.BooleanVar(value=auto_scan)
+            ttk.Checkbutton(
+                bar,
+                text='Auto-Scan',
+                variable=self.auto_scan_var,
+            ).pack(side='left', padx=8)
+            ttk.Label(bar, text='Format').pack(side='left')
+            self.format_var = tk.StringVar(value=banlist_format.upper())
+            fmt = ttk.Combobox(
+                bar,
+                textvariable=self.format_var,
+                values=['TCG', 'OCG', 'GOAT'],
+                state='readonly',
+                width=6,
+            )
+            fmt.pack(side='left', padx=4)
+            fmt.bind('<<ComboboxSelected>>', self.on_format_change)
+
         body = ttk.Frame(root)
         body.pack(fill='both', expand=True)
         self.canvas = tk.Canvas(body, bg='#101820', highlightthickness=0)
@@ -71,10 +164,37 @@ class App:
         self.retry_button = ttk.Button(side, text='Retry image / details', command=lambda: self.load_assets(force=True))
         self.retry_button.pack(pady=4)
         self.retry_button.state(['disabled'])
+
+        if self.is_ygo:
+            ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(8, 2))
+            field_frame = ttk.Frame(side)
+            field_frame.pack(fill='x', pady=(0, 8))
+            self.field_list = tk.Listbox(field_frame, height=6, font=('Segoe UI', 9))
+            field_scroll = ttk.Scrollbar(field_frame, orient='vertical', command=self.field_list.yview)
+            self.field_list.configure(yscrollcommand=field_scroll.set)
+            self.field_list.pack(side='left', fill='x', expand=True)
+            field_scroll.pack(side='right', fill='y')
+
         self.text = tk.Text(side, wrap='word', font=('Segoe UI', 11), height=20, relief='flat')
         self.text.pack(fill='both', expand=True)
-        self.set_text('Open a webcam, video file, or direct RTSP/HTTP video stream.\n\nClick a detected card to inspect its reference image and rules.\n\n'+self.recognizer.description+'\n\nFirst lookup of a card needs internet for its image and rules; later lookups use the local cache.')
-        self.status = tk.StringVar(value='Ready | '+ ('YOLO detector' if model else 'Contour baseline'))
+
+        if self.is_ygo:
+            self._set_ygo_startup_text()
+        else:
+            self.set_text(
+                'Open a webcam, video file, or direct RTSP/HTTP video stream.\n\n'
+                'Click a detected card to inspect its reference image and rules.\n\n'
+                + self.recognizer.description
+                + '\n\nFirst lookup of a card needs internet for its image and rules; later lookups use the local cache.'
+            )
+
+        det_label = 'YOLO detector' if model else 'Contour baseline'
+        if self.is_ygo:
+            ready = self.ygo_recognizer and self.ygo_recognizer.is_ready()
+            ygo_status = 'YGO index ready' if ready else 'YGO index not built'
+            self.status = tk.StringVar(value=f'Ready | {det_label} | {ygo_status}')
+        else:
+            self.status = tk.StringVar(value='Ready | ' + det_label)
         ttk.Label(root, textvariable=self.status, padding=8).pack(fill='x')
         self.timeline = ttk.Frame(root, padding=(10, 0, 10, 8))
         self.playhead = tk.DoubleVar()
@@ -88,11 +208,38 @@ class App:
         root.protocol('WM_DELETE_WINDOW', self.close)
         root.after(20, self.tick)
 
+    def _set_ygo_startup_text(self):
+        if not self.ygo_recognizer:
+            self.set_text(YGO_SETUP_MSG)
+            return
+        if not self.ygo_recognizer.is_ready():
+            self.set_text(YGO_SETUP_MSG)
+            return
+        self.set_text(
+            'Yu-Gi-Oh! field scanner (one camera per field).\n\n'
+            'Enable Auto-Scan to recognize every detected card and color borders by banlist.\n'
+            'Click a card border for full details.\n\n'
+            f'Backbone: {self.backbone} | Format: {self.banlist_format.upper()}'
+        )
+
     def set_text(self, text):
         self.text.configure(state='normal')
         self.text.delete('1.0', 'end')
         self.text.insert('1.0', text)
         self.text.configure(state='disabled')
+
+    def on_format_change(self, _event=None):
+        label = self.format_var.get().strip().upper()
+        mapping = {'TCG': 'tcg', 'OCG': 'ocg', 'GOAT': 'goat'}
+        self.banlist_format = mapping.get(label, 'tcg')
+        if self.ygo_recognizer is not None:
+            self.ygo_recognizer.banlist_format = self.banlist_format
+        self.refresh_field_list()
+        if self.ygo_selected is not None:
+            self.show_ygo_detail(self.ygo_selected)
+
+    def ygo_ready(self):
+        return self.ygo_recognizer is not None and self.ygo_recognizer.is_ready()
 
     def open_file(self):
         path = filedialog.askopenfilename(filetypes=[('Video', '*.mp4 *.avi *.mov *.mkv'), ('All', '*.*')])
@@ -112,27 +259,35 @@ class App:
         self.video_ended = False
         self.scrubbing = False
         self.last_read = 0
+        self.last_auto_scan = 0
         self.generation += 1
         self.boxes = []
+        self.box_results = []
         self.frame = None
         self.detection_frame = None
         self.clear_selection()
-        self.set_text('Click a card border to identify it and load its details.')
+        hint = 'Enable Auto-Scan or click a card border for details.' if self.is_ygo else (
+            'Click a card border to identify it and load its details.'
+        )
+        self.set_text(hint)
         self.capture = cv2.VideoCapture(source)
         if not self.capture.isOpened():
             self.capture.release()
             self.capture = None
-            messagebox.showerror('Source unavailable', 'Could not open source. Check path, camera permissions, or direct stream URL.')
+            messagebox.showerror(
+                'Source unavailable',
+                'Could not open source. Check path, camera permissions, or direct stream URL.',
+            )
             return
         fps = self.capture.get(cv2.CAP_PROP_FPS)
-        self.interval = 1/fps if is_file and 1 < fps < 240 else 1/30
+        self.interval = 1 / fps if is_file and 1 < fps < 240 else 1 / 30
         self.is_file, self.paused = is_file, False
         if is_file:
             frames = self.capture.get(cv2.CAP_PROP_FRAME_COUNT)
             if np.isfinite(frames) and frames >= 1 and np.isfinite(fps) and fps > 0:
                 self.video_frames = int(frames)
                 self.video_fps = fps
-                self.seek_bar.configure(to=max(1, self.video_frames-1))
+                self.seek_bar.configure(to=max(1, self.video_frames - 1))
                 self.update_timeline(0)
                 self.timeline.pack(fill='x')
         self.status.set('Running | click a card for details')
@@ -153,9 +308,9 @@ class App:
         return f'{minutes:02d}:{seconds:02d}'
 
     def update_timeline(self, frame):
-        self.playhead.set(min(frame, max(1, self.video_frames-1)))
-        elapsed = self.format_time(frame/self.video_fps)
-        duration = self.format_time(self.video_frames/self.video_fps)
+        self.playhead.set(min(frame, max(1, self.video_frames - 1)))
+        elapsed = self.format_time(frame / self.video_fps)
+        duration = self.format_time(self.video_frames / self.video_fps)
         self.time_text.set(f'{elapsed} / {duration}')
 
     def begin_scrub(self, event):
@@ -177,17 +332,24 @@ class App:
     def seek(self, frame):
         if not self.capture or not self.video_frames:
             return False
-        target = min(max(round(float(frame)), 0), self.video_frames-1)
+        target = min(max(round(float(frame)), 0), self.video_frames - 1)
         if self.capture.set(cv2.CAP_PROP_POS_FRAMES, target):
             ok, image = self.capture.read()
             if ok:
                 self.generation += 1
                 self.clear_selection()
-                self.set_text('Click a card border to identify it and load its details.')
+                hint = 'Enable Auto-Scan or click a card border for details.' if self.is_ygo else (
+                    'Click a card border to identify it and load its details.'
+                )
+                self.set_text(hint)
                 self.boxes = []
+                self.box_results = []
                 self.detection_frame = None
                 if self.pending:
                     self.pending.cancel()
+                if self.scan_pending:
+                    self.scan_pending.cancel()
+                    self.scan_pending = None
                 self.video_frame = target
                 self.video_ended = False
                 self.update_timeline(target)
@@ -195,13 +357,13 @@ class App:
                 self.set_frame(image)
                 self.submit_detection(self.last_read)
                 return True
-            self.capture.set(cv2.CAP_PROP_POS_FRAMES, self.video_frame+1)
+            self.capture.set(cv2.CAP_PROP_POS_FRAMES, self.video_frame + 1)
         self.update_timeline(self.video_frames if self.video_ended else max(self.video_frame, 0))
         self.status.set('Could not seek to that point in the video')
         return False
 
     def set_frame(self, frame):
-        scale = min(1., 1100/frame.shape[1])
+        scale = min(1.0, 1100 / frame.shape[1])
         self.frame = cv2.resize(frame, None, fx=scale, fy=scale)
 
     def submit_detection(self, now):
@@ -211,21 +373,106 @@ class App:
     def analyze(self, frame, generation):
         started = time.perf_counter()
         if self.model:
-            prediction = self.model.predict(frame, verbose=False, conf=.35)[0]
-            points = [np.float32([[x1,y1],[x2,y1],[x2,y2],[x1,y2]]) for x1,y1,x2,y2 in prediction.boxes.xyxy.cpu().numpy()]
-            # Refine each axis-aligned YOLO region with quadrilateral geometry.
+            prediction = self.model.predict(frame, verbose=False, conf=0.35)[0]
+            points = [
+                np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+                for x1, y1, x2, y2 in prediction.boxes.xyxy.cpu().numpy()
+            ]
             refined = []
             for pts in points:
-                x1,y1 = np.maximum(pts[0].astype(int)-8, 0)
-                x2,y2 = np.minimum(pts[2].astype(int)+8, [frame.shape[1],frame.shape[0]])
-                local = detect(frame[y1:y2,x1:x2], min_area=600)
-                refined.append(local[0]+[x1,y1] if local else pts)
+                x1, y1 = np.maximum(pts[0].astype(int) - 8, 0)
+                x2, y2 = np.minimum(pts[2].astype(int) + 8, [frame.shape[1], frame.shape[0]])
+                local = detect(frame[y1:y2, x1:x2], min_area=600)
+                refined.append(local[0] + [x1, y1] if local else pts)
             points = refined
         else:
             points = detect(frame)
-        # Detection never performs catalog recognition. Keep this fast even
-        # while a separate worker is identifying a clicked card.
-        return generation, points, frame, (time.perf_counter()-started)*1000
+        return generation, points, frame, (time.perf_counter() - started) * 1000
+
+    def submit_field_scan(self):
+        if not self.is_ygo or not self.ygo_ready() or self.scan_pending is not None:
+            return
+        if self.detection_frame is None or not self.boxes:
+            return
+        snapshot = self.detection_frame.copy()
+        boxes = [pts.copy() for pts in self.boxes]
+        generation = self.generation
+        self.scan_pending = self.scan_pool.submit(self.run_field_scan, snapshot, boxes, generation)
+
+    def run_field_scan(self, frame, boxes, generation):
+        results = []
+        for pts in boxes:
+            crop = warp(frame, pts)
+            try:
+                hit = self.ygo_recognizer.recognize(crop)
+            except Exception:
+                hit = None
+            results.append(hit)
+        return generation, results
+
+    def refresh_field_list(self):
+        if not self.is_ygo:
+            return
+        entries = []
+        for idx, pts in enumerate(self.boxes):
+            result = self.box_results[idx] if idx < len(self.box_results) else None
+            if result is None:
+                entries.append((3, f'Card {idx + 1}', 'Unscanned', idx))
+                continue
+            fmt = self.banlist_format
+            status = result.details.ban_status(fmt)
+            pri = BAN_PRIORITY.get(status, 9)
+            name = result.name or f'id {result.card_id}'
+            entries.append((pri, name, status, idx))
+        entries.sort(key=lambda row: (row[0], row[1].lower()))
+        self.field_list.delete(0, 'end')
+        for _pri, name, status, _idx in entries:
+            tag = _ban_short_tag(status)
+            self.field_list.insert('end', f'{name} [{tag}]')
+
+    def show_ygo_detail(self, result):
+        if result is None:
+            self.ygo_selected = None
+            self.image_label.configure(image='')
+            self.image_status.set('No match')
+            self.set_text('Unknown card — no verified reference match.')
+            return
+        self.ygo_selected = result
+        fmt = self.banlist_format
+        status = result.details.ban_status(fmt)
+        tag = _ban_short_tag(status)
+        d = result.details
+        score_line = f'Similarity: {result.score:.1%} ({result.score:.3f})'
+        type_line = d.card_type or '—'
+        atk = d.atk if d.atk is not None else '—'
+        defense = d.defense if d.defense is not None else '—'
+        level = d.level if d.level is not None else '—'
+        desc = d.desc or '(no effect text)'
+        badge = f'Banlist ({fmt.upper()}): {status}'
+        self.set_text(
+            f'{result.name}\n\n{badge}\n{score_line}\n\n'
+            f'Type: {type_line}\nATK: {atk}  DEF: {defense}  Level: {level}\n\n{desc}'
+        )
+        image_path = getattr(d, 'image_path', None)
+        loaded = False
+        if image_path:
+            try:
+                p = Path(image_path)
+                if not p.is_absolute():
+                    p = ROOT / image_path
+                if p.exists():
+                    with Image.open(p) as source:
+                        im = source.copy()
+                    im.thumbnail((260, 350))
+                    self.detail_photo = ImageTk.PhotoImage(im)
+                    self.image_label.configure(image=self.detail_photo)
+                    self.image_status.set('Card image')
+                    loaded = True
+            except (OSError, ValueError):
+                loaded = False
+        if not loaded:
+            self.image_label.configure(image=self.preview_photo or '')
+            self.image_status.set('Video crop (reference image unavailable)')
 
     def tick(self):
         if self.pending and self.pending.done():
@@ -234,44 +481,85 @@ class App:
                 if generation == self.generation:
                     self.boxes = boxes
                     self.detection_frame = snapshot
+                    if len(self.box_results) != len(boxes):
+                        self.box_results = [None] * len(boxes)
                     if not self.video_ended:
-                        self.status.set(f'{len(boxes)} card regions | detection {ms:.0f} ms | click a border for details')
+                        extra = ''
+                        if self.is_ygo and self.auto_scan_var.get():
+                            extra = ' | Auto-Scan on'
+                        self.status.set(
+                            f'{len(boxes)} card regions | detection {ms:.0f} ms | click a border for details{extra}'
+                        )
             except Exception as e:
-                self.status.set('Analysis error: '+str(e))
+                self.status.set('Analysis error: ' + str(e))
             self.pending = None
+
+        if self.is_ygo and self.scan_pending and self.scan_pending.done():
+            try:
+                generation, results = self.scan_pending.result()
+                if generation == self.generation and len(results) == len(self.boxes):
+                    self.box_results = results
+                    self.refresh_field_list()
+            except Exception:
+                pass
+            self.scan_pending = None
+
         if self.detail_pending and self.detail_pending.done():
             try:
-                key, count, _, *reason = self.detail_pending.result()
-                self.show_detail(key, count, *reason)
-                if key:
-                    self.load_assets()
+                if self.is_ygo:
+                    result, error = self.detail_pending.result()
+                    if error:
+                        self.set_text(str(error))
+                    else:
+                        self.show_ygo_detail(result)
+                else:
+                    key, count, _, *reason = self.detail_pending.result()
+                    self.show_detail(key, count, *reason)
+                    if key:
+                        self.load_assets()
             except Exception as e:
-                self.set_text('Could not identify the selected card: '+str(e))
+                msg = 'Could not identify the selected card: ' + str(e)
+                self.set_text(msg)
             self.detail_pending = None
+
         if self.asset_pending and self.asset_pending[1].done():
             token, future = self.asset_pending
             try:
                 future.result()
             except Exception as e:
                 if token == self.selection_token:
-                    self.image_status.set('Video crop • reference download failed: '+str(e))
+                    self.image_status.set('Video crop • reference download failed: ' + str(e))
             self.asset_pending = None
             if self.selected_key:
                 self.retry_button.state(['!disabled'])
-        if self.selected_key:
+
+        if not self.is_ygo and self.selected_key:
             card = self.recognizer.cards[self.selected_key]
             if card is not self.displayed_card:
                 self.show_detail(self.selected_key, self.selected_score)
+
         now = time.perf_counter()
-        if self.capture and not self.paused and not self.scrubbing and now-self.last_read >= self.interval:
+        if (
+            self.is_ygo
+            and self.auto_scan_var.get()
+            and self.ygo_ready()
+            and self.capture
+            and not self.paused
+            and not self.scrubbing
+            and now - self.last_auto_scan >= self.auto_scan_interval
+        ):
+            self.last_auto_scan = now
+            self.submit_field_scan()
+
+        if self.capture and not self.paused and not self.scrubbing and now - self.last_read >= self.interval:
             ok, frame = self.capture.read()
             self.last_read = now
             if ok:
                 self.set_frame(frame)
                 if self.video_frames:
-                    self.video_frame = min(self.video_frame+1, self.video_frames-1)
+                    self.video_frame = min(self.video_frame + 1, self.video_frames - 1)
                     self.update_timeline(self.video_frame)
-                if self.pending is None and now-self.last_submit >= .05:
+                if self.pending is None and now - self.last_submit >= 0.05:
                     self.submit_detection(now)
             elif self.video_frames:
                 self.paused = True
@@ -282,41 +570,86 @@ class App:
                 self.capture.release()
                 self.capture = None
                 self.status.set('Video ended' if self.is_file else 'Source disconnected')
+
         if self.frame is not None:
             frame = self.frame.copy()
-            for pts in self.boxes:
-                cv2.polylines(frame, [pts.astype(int)], True, (210,100,240), 2)
-            w,h = max(1,self.canvas.winfo_width()),max(1,self.canvas.winfo_height())
-            self.scale = min(w/frame.shape[1],h/frame.shape[0])
-            im = Image.fromarray(cv2.cvtColor(frame,cv2.COLOR_BGR2RGB))
-            im = im.resize((max(1,int(frame.shape[1]*self.scale)),max(1,int(frame.shape[0]*self.scale))))
-            self.offset = ((w-im.width)//2,(h-im.height)//2)
+            fmt = self.banlist_format
+            for idx, pts in enumerate(self.boxes):
+                if self.is_ygo:
+                    result = self.box_results[idx] if idx < len(self.box_results) else None
+                    if result is not None:
+                        status = result.details.ban_status(fmt)
+                        color = _ban_border_bgr(status)
+                        label = f'{result.name} [{_ban_short_tag(status)}]'
+                    else:
+                        color = (210, 100, 240)
+                        label = 'Unscanned'
+                    cv2.polylines(frame, [pts.astype(int)], True, color, 2)
+                    anchor = pts.astype(int).min(axis=0)
+                    cv2.putText(
+                        frame,
+                        label[:48],
+                        (int(anchor[0]), max(14, int(anchor[1]) - 6)),
+                        cv2.FONT_HERSHEY_SIMPLEX,
+                        0.45,
+                        color,
+                        1,
+                        cv2.LINE_AA,
+                    )
+                else:
+                    cv2.polylines(frame, [pts.astype(int)], True, (210, 100, 240), 2)
+            w, h = max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height())
+            self.scale = min(w / frame.shape[1], h / frame.shape[0])
+            im = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+            im = im.resize((max(1, int(frame.shape[1] * self.scale)), max(1, int(frame.shape[0] * self.scale))))
+            self.offset = ((w - im.width) // 2, (h - im.height) // 2)
             self.photo = ImageTk.PhotoImage(im)
             self.canvas.delete('all')
             self.canvas.create_image(*self.offset, image=self.photo, anchor='nw')
-        self.root.after(20,self.tick)
+        self.root.after(20, self.tick)
 
-    def click(self,event):
+    def click(self, event):
         if self.detection_frame is None:
             return
-        point = ((event.x-self.offset[0])/self.scale,(event.y-self.offset[1])/self.scale)
-        for pts in self.boxes:
-            if cv2.pointPolygonTest(pts.astype(np.float32),point,False) < 0:
+        point = ((event.x - self.offset[0]) / self.scale, (event.y - self.offset[1]) / self.scale)
+        for idx, pts in enumerate(self.boxes):
+            if cv2.pointPolygonTest(pts.astype(np.float32), point, False) < 0:
                 continue
-            # Use the exact frame that produced this polygon, so movement
-            # during recognition cannot change the requested card crop.
             self.clear_selection()
             preview = Image.fromarray(cv2.cvtColor(warp(self.detection_frame, pts), cv2.COLOR_BGR2RGB))
-            preview.thumbnail((260,350))
+            preview.thumbnail((260, 350))
             self.preview_photo = ImageTk.PhotoImage(preview)
             self.image_label.configure(image=self.preview_photo)
             self.image_status.set('Selected video crop • identifying…')
             self.set_text('Identifying selected card…\n\nVideo and card borders continue updating.')
-            if hasattr(self.recognizer, 'identify_selection'):
-                self.detail_pending = self.detail_pool.submit(self.recognizer.identify_selection, self.detection_frame.copy(), pts.copy())
+            if self.is_ygo:
+                if not self.ygo_ready():
+                    self.set_text(YGO_SETUP_MSG)
+                    break
+                crop = warp(self.detection_frame, pts)
+                hit = self.box_results[idx] if idx < len(self.box_results) else None
+                if hit is not None and self.auto_scan_var.get():
+                    self.show_ygo_detail(hit)
+                    break
+                self.detail_pending = self.detail_pool.submit(self._ygo_recognize_crop, crop)
+            elif hasattr(self.recognizer, 'identify_selection'):
+                self.detail_pending = self.detail_pool.submit(
+                    self.recognizer.identify_selection,
+                    self.detection_frame.copy(),
+                    pts.copy(),
+                )
             else:
                 self.detail_pending = self.detail_pool.submit(self.recognizer.identify, warp(self.detection_frame, pts))
             break
+
+    def _ygo_recognize_crop(self, crop_bgr):
+        if not self.ygo_ready():
+            return None, YGO_SETUP_MSG
+        try:
+            result = self.ygo_recognizer.recognize(crop_bgr)
+        except Exception as exc:
+            return None, str(exc)
+        return result, None
 
     def clear_selection(self):
         self.selection_token += 1
@@ -327,20 +660,25 @@ class App:
         self.asset_pending = None
         self.selected_key = None
         self.displayed_card = None
+        self.ygo_selected = None
         self.preview_photo = None
         self.image_label.configure(image='')
         self.image_status.set('')
         self.retry_button.state(['disabled'])
 
     def load_assets(self, force=False):
+        if self.is_ygo:
+            return
         store = getattr(self.recognizer, 'store', None)
         if not self.selected_key or not store or not hasattr(store, 'refresh'):
             return
         if self.asset_pending:
             return
         self.retry_button.state(['disabled'])
-        self.asset_pending = (self.selection_token,
-                              self.asset_pool.submit(store.refresh, self.selected_key, force=force))
+        self.asset_pending = (
+            self.selection_token,
+            self.asset_pool.submit(store.refresh, self.selected_key, force=force),
+        )
 
     def show_detail(self, key, count, reason=None):
         score = f'{count:.1%} ({count:.3f})' if isinstance(count, float) else str(count)
@@ -360,9 +698,9 @@ class App:
         self.displayed_card = card
         if card.get('image'):
             try:
-                with Image.open(ROOT/card['image']) as source:
+                with Image.open(ROOT / card['image']) as source:
                     im = source.copy()
-                im.thumbnail((260,350))
+                im.thumbnail((260, 350))
                 self.detail_photo = ImageTk.PhotoImage(im)
                 self.image_label.configure(image=self.detail_photo)
                 self.image_status.set('Reference image • cached locally')
@@ -372,34 +710,72 @@ class App:
         else:
             self.image_label.configure(image=self.preview_photo or '')
             state = card.get('image_state', 'absent')
-            self.image_status.set('Video crop • '+('loading reference image…' if state == 'pending' else 'reference image unavailable'))
+            self.image_status.set(
+                'Video crop • ' + ('loading reference image…' if state == 'pending' else 'reference image unavailable')
+            )
         warning = card.get('warning', '')
-        details_note = 'Loading card details…' if card.get('details_state') == 'pending' else ('Rules text cached from Scryfall.' if card.get('details_state', 'ready') == 'ready' else 'Full card details unavailable.')
-        self.set_text(f"{card['name']}\n{card['mana_cost']}\n{card['type_line']}\n{score_line}\n\n{card['oracle_text']}\n\nSet: {card['set']} #{card['collector_number']}\n\n{details_note}\n{warning}")
+        details_note = (
+            'Loading card details…'
+            if card.get('details_state') == 'pending'
+            else (
+                'Rules text cached from Scryfall.'
+                if card.get('details_state', 'ready') == 'ready'
+                else 'Full card details unavailable.'
+            )
+        )
+        self.set_text(
+            f"{card['name']}\n{card['mana_cost']}\n{card['type_line']}\n{score_line}\n\n"
+            f"{card['oracle_text']}\n\nSet: {card['set']} #{card['collector_number']}\n\n{details_note}\n{warning}"
+        )
 
     def close(self):
         if self.capture:
             self.capture.release()
-        # Finish the worker before Tk objects are destroyed. A bound analysis
-        # task retains this App; allowing it to outlive Tk can finalize GUI
-        # variables on the worker thread and crash Tcl during shutdown.
-        self.pool.shutdown(wait=True,cancel_futures=True)
-        self.detail_pool.shutdown(wait=True,cancel_futures=True)
-        self.asset_pool.shutdown(wait=True,cancel_futures=True)
+        self.pool.shutdown(wait=True, cancel_futures=True)
+        self.detail_pool.shutdown(wait=True, cancel_futures=True)
+        if self.scan_pool:
+            self.scan_pool.shutdown(wait=True, cancel_futures=True)
+        self.asset_pool.shutdown(wait=True, cancel_futures=True)
         self.pending = None
         self.detail_pending = None
+        self.scan_pending = None
         self.root.destroy()
+
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('--model', help='Optional trained YOLO detection weights')
-    p.add_argument('--recognizer', choices=['collectorvision','orb'], default='collectorvision')
+    p.add_argument('--game', choices=['ygo', 'mtg'], default='ygo')
+    p.add_argument('--banlist-format', choices=['tcg', 'ocg', 'goat'], default='tcg')
+    p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist'], default='dinov2')
+    p.add_argument('--auto-scan', action='store_true', help='Enable Auto-Scan on startup (Yu-Gi-Oh! mode)')
+    p.add_argument('--recognizer', choices=['collectorvision', 'orb'], default='collectorvision')
     args = p.parse_args()
     root = tk.Tk()
     try:
-        App(root,args.model,args.recognizer)
+        if args.game == 'mtg':
+            App(
+                root,
+                args.model,
+                backend=args.recognizer,
+                game='mtg',
+            )
+        else:
+            App(
+                root,
+                args.model,
+                game='ygo',
+                banlist_format=args.banlist_format,
+                backbone=args.backbone,
+                auto_scan=args.auto_scan,
+            )
     except Exception as exc:
-        messagebox.showerror('Scanner setup', str(exc)+'\n\nRun .venv\\Scripts\\python.exe recognition.py --prepare first. Use --recognizer orb for the starter baseline.')
+        hint = (
+            'Run ygo_catalog.py & ygo_recognition.py --build-index first.'
+            if args.game == 'ygo'
+            else 'Run .venv\\Scripts\\python.exe recognition.py --prepare first. Use --recognizer orb for the starter baseline.'
+        )
+        messagebox.showerror('Scanner setup', str(exc) + '\n\n' + hint)
         root.destroy()
         raise
     root.mainloop()

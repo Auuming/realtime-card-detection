@@ -1,4 +1,48 @@
-# TableLens — Magic: The Gathering tabletop scanner
+# TableLens — Yu-Gi-Oh! & MTG Tabletop Card & Banlist Scanner
+
+## Yu-Gi-Oh! Quickstart (Dec 9 Presentation Branch: `feat/yugioh-banlist-scaffold`)
+
+**Setup (1 camera = 1 player field):**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate          # Windows: .\.venv\Scripts\activate
+pip install -r requirements-ygo.txt
+# Optional for DINOv2 / CLIP embeddings:
+# pip install torch torchvision open-clip-torch
+```
+
+**4-Person Workflow Commands:**
+1. **Person 1 — Download YGO Catalog + Build Embedding Index (`ygo_catalog.py`, `ygo_recognition.py`):**
+   ```bash
+   # Download demo deck cards by name + general pool (banlist cards included automatically)
+   python ygo_catalog.py --names "Pot of Greed,Dark Magician,Blue-Eyes White Dragon"
+   python ygo_catalog.py --download --limit 1000
+   # Build pretrained embedding index (no classifier training needed!)
+   python ygo_recognition.py --build-index --data-dir data/ygo --backbone dinov2
+   # Lightweight fallback without PyTorch: --backbone color_hist
+   ```
+2. **Person 2 — Train YOLO Card Detector (`train.py`):**
+   ```bash
+   python train.py generate --source ygo --count 2000 --backgrounds path/to/playmat-photos
+   python train.py train --data data/synthetic/dataset.yaml --device 0 --epochs 60 --batch 4 --imgsz 640
+   ```
+3. **Person 3 — Run Tabletop App with Auto-Scan & Banlist Highlight (`app.py`):**
+   ```bash
+   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan
+   # Plug in trained YOLO weights once ready:
+   python app.py --game ygo --banlist-format tcg --backbone dinov2 --auto-scan --model runs/card_detector/weights/best.pt
+   ```
+   - **Border colors:** Red = `Forbidden`, Orange = `Limited` / `Semi-Limited`, Green = `Unlimited`, Purple = unscanned.
+   - **Side panel:** Field Cards summary + click any card for Image, Name, Banlist badge, Type/ATK/DEF/Level, and full Effect (`desc`).
+4. **Person 4 — Evaluate on Labeled Photos (`evaluate.py`):**
+   ```bash
+   # CSV columns: image_path,expected_card_id,expected_ban_status
+   python evaluate.py --csv data/ygo/test_labels.csv --backbone dinov2 --banlist-format tcg
+   ```
+
+---
+
+## Original MTG Notes (still supported via `--game mtg`)
 
 Video/webcam → live card borders → click one card → identify it → show its image, name, mana cost, type, and rules text. Video and borders continue updating while details load.
 
