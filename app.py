@@ -9,7 +9,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 from catalog import ROOT
-from vision import detect, warp
+from vision import detect_cards, warp
 from recognition import create_recognizer
 
 YGO_SETUP_MSG = (
@@ -372,21 +372,7 @@ class App:
 
     def analyze(self, frame, generation):
         started = time.perf_counter()
-        if self.model:
-            prediction = self.model.predict(frame, verbose=False, conf=0.35)[0]
-            points = [
-                np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
-                for x1, y1, x2, y2 in prediction.boxes.xyxy.cpu().numpy()
-            ]
-            refined = []
-            for pts in points:
-                x1, y1 = np.maximum(pts[0].astype(int) - 8, 0)
-                x2, y2 = np.minimum(pts[2].astype(int) + 8, [frame.shape[1], frame.shape[0]])
-                local = detect(frame[y1:y2, x1:x2], min_area=600)
-                refined.append(local[0] + [x1, y1] if local else pts)
-            points = refined
-        else:
-            points = detect(frame)
+        points = detect_cards(frame, self.model)
         return generation, points, frame, (time.perf_counter() - started) * 1000
 
     def submit_field_scan(self):

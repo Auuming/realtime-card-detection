@@ -10,6 +10,22 @@ cv2.setNumThreads(2)
 
 SIZE = (252, 352)
 
+def detect_cards(frame, model=None):
+    """Shared GUI/headless detector, including YOLO corner refinement."""
+    if model is None:
+        return detect(frame)
+    prediction = model.predict(frame, verbose=False, conf=0.35)[0]
+    points = []
+    for x1, y1, x2, y2 in prediction.boxes.xyxy.cpu().numpy():
+        pts = np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+        left, top = np.maximum(pts[0].astype(int) - 8, 0)
+        right, bottom = np.minimum(pts[2].astype(int) + 8, [frame.shape[1], frame.shape[0]])
+        if right <= left or bottom <= top:
+            continue
+        local = detect(frame[top:bottom, left:right], min_area=600)
+        points.append(local[0] + [left, top] if local else pts)
+    return points
+
 def order(points):
     pts = np.asarray(points, np.float32).reshape(4, 2)
     center = pts.mean(axis=0)
