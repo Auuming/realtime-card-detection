@@ -42,15 +42,17 @@ def _ban_short_tag(status):
     return 'UNKNOWN'
 
 
-def _load_ygo_recognizer(backbone, banlist_format):
+def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_score=.55, min_margin=0):
     try:
         from ygo_recognition import YgoRecognizer
     except ImportError:
         return None
     return YgoRecognizer(
-        data_dir='data/ygo',
+        data_dir=data_dir,
         backbone=backbone,
         banlist_format=banlist_format,
+        min_score=min_score,
+        min_margin=min_margin,
     )
 
 
@@ -65,16 +67,24 @@ class App:
         banlist_format='tcg',
         backbone='dinov2',
         auto_scan=False,
+        ygo_data_dir='data/ygo',
+        ygo_min_score=.55,
+        ygo_min_margin=0,
+        max_frame_width=1100,
     ):
         self.root = root
         self.game = game
         self.is_ygo = game == 'ygo'
         self.banlist_format = banlist_format
         self.backbone = backbone
+        if max_frame_width < 1:
+            raise ValueError('max_frame_width must be positive')
+        self.max_frame_width = max_frame_width
 
         if self.is_ygo:
             root.title('TableLens | Yu-Gi-Oh!')
-            self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format)
+            self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
+                                                       ygo_min_score, ygo_min_margin)
             self.recognizer = None
         else:
             root.title('TableLens | Magic: The Gathering')
@@ -363,7 +373,7 @@ class App:
         return False
 
     def set_frame(self, frame):
-        scale = min(1.0, 1100 / frame.shape[1])
+        scale = min(1.0, self.max_frame_width / frame.shape[1])
         self.frame = cv2.resize(frame, None, fx=scale, fy=scale)
 
     def submit_detection(self, now):
@@ -733,7 +743,11 @@ if __name__ == '__main__':
     p.add_argument('--model', help='Optional trained YOLO detection weights')
     p.add_argument('--game', choices=['ygo', 'mtg'], default='ygo')
     p.add_argument('--banlist-format', choices=['tcg', 'ocg', 'goat'], default='tcg')
-    p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist'], default='dinov2')
+    p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist', 'gradient_art'], default='dinov2')
+    p.add_argument('--ygo-data-dir', default='data/ygo')
+    p.add_argument('--ygo-min-score', type=float, default=.55)
+    p.add_argument('--ygo-min-margin', type=float, default=0)
+    p.add_argument('--max-frame-width', type=int, default=1100)
     p.add_argument('--auto-scan', action='store_true', help='Enable Auto-Scan on startup (Yu-Gi-Oh! mode)')
     p.add_argument('--recognizer', choices=['collectorvision', 'orb'], default='collectorvision')
     args = p.parse_args()
@@ -754,6 +768,10 @@ if __name__ == '__main__':
                 banlist_format=args.banlist_format,
                 backbone=args.backbone,
                 auto_scan=args.auto_scan,
+                ygo_data_dir=args.ygo_data_dir,
+                ygo_min_score=args.ygo_min_score,
+                ygo_min_margin=args.ygo_min_margin,
+                max_frame_width=args.max_frame_width,
             )
     except Exception as exc:
         hint = (

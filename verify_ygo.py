@@ -144,6 +144,7 @@ def main():
     parser.add_argument("--backbone", choices=BACKBONES, default="dinov2")
     parser.add_argument("--banlist-format", choices=["tcg", "ocg", "goat"], default="tcg")
     parser.add_argument("--min-score", type=float, default=.55)
+    parser.add_argument("--min-margin", type=float, default=0)
     parser.add_argument("--samples", type=int, default=12)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--every-seconds", type=float, default=2)
@@ -157,7 +158,7 @@ def main():
     try:
         if not -1 <= args.min_score <= 1:
             raise ValueError("min-score must be between -1 and 1")
-        recognizer = YgoRecognizer(args.data_dir, args.backbone, args.banlist_format, args.min_score)
+        recognizer = YgoRecognizer(args.data_dir, args.backbone, args.banlist_format, args.min_score, args.min_margin)
         if not recognizer.is_ready():
             raise ValueError(f"No usable {args.backbone} index in {args.data_dir}")
         args.output_dir.mkdir(parents=True, exist_ok=True)
@@ -176,7 +177,8 @@ def main():
                                    args.every_seconds, args.max_frames, model, args.max_width)
             report.update(source_kind=args.source_kind, source_url=args.source_url,
                           video_sha256=file_sha256(args.video))
-        report.update(backbone=args.backbone, banlist_format=args.banlist_format, min_score=args.min_score)
+        report.update(backbone=args.backbone, banlist_format=args.banlist_format,
+                      min_score=args.min_score, min_margin=args.min_margin)
         root = Path(args.data_dir)
         report["assets"] = {
             "data_dir": str(root.resolve()),
