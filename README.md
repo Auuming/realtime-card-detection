@@ -27,6 +27,12 @@ baseline. Unlabeled video does not produce accuracy or mAP; inspect the crops an
 label an independent test set before making those claims. Timings exclude video
 decoding and GUI overhead. Use a fresh output directory for each run.
 
+For real footage, add `--source-kind real --source-url URL` to record its origin
+and file SHA-256. Use `--max-width 1920` for a 1920-pixel recording to avoid the
+default 1100-pixel processing cap. Reports count accepted/rejected predictions;
+acceptance is not correctness. Review overlays are drawn on a separate image so
+overlapping card crops retain the original video pixels.
+
 Run the offline checker tests with `python -m unittest test_verify_ygo -v`.
 
 TableLens detects tabletop cards from a camera or video. Yu-Gi-Oh! mode uses DINOv2 for card identification and shows the selected format's banlist status. The legacy MTG mode uses CollectorVision.

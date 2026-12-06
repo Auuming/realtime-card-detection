@@ -6,6 +6,7 @@ Unlabeled video reports predictions and timings, never accuracy or mAP.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -15,6 +16,14 @@ import numpy as np
 
 from vision import detect_cards, warp
 from ygo_recognition import BACKBONES, YgoRecognizer
+
+
+def file_sha256(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def variants(image):
@@ -69,9 +78,11 @@ def catalog_smoke(recognizer, samples):
             "negative_cases": negatives, "results": rows}
 
 
-def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, model=None):
-    if every_seconds <= 0 or max_frames < 1:
-        raise ValueError("every-seconds and max-frames must be positive")
+def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, model=None,
+                  max_width=1100):
+    if every_seconds <= 0 or max_frames < 1 or max_width < 1:
+        raise ValueError("every-seconds, max-frames, and max-width must be positive")
+    output.mkdir(parents=True, exist_ok=True)
     capture = cv2.VideoCapture(str(video))
     try:
         if not capture.isOpened():
@@ -88,8 +99,9 @@ def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, m
             if not ok:
                 break
             if frame_number % stride == 0:
-                scale = min(1.0, 1100 / frame.shape[1])
+                scale = min(1.0, max_width / frame.shape[1])
                 frame = cv2.resize(frame, None, fx=scale, fy=scale)
+                annotated = frame.copy()
                 started = time.perf_counter()
                 polygons = detect_cards(frame, model)
                 detector_ms = round((time.perf_counter() - started) * 1000, 2)
@@ -100,20 +112,25 @@ def inspect_video(recognizer, video, output, every_seconds=2.0, max_frames=30, m
                     predictions.append({"polygon": polygon.tolist(), **result})
                     cv2.imwrite(str(output / f"frame_{frame_number:06d}_card_{i}.jpg"), crop)
                     color = (0, 180, 0) if result["card_id"] is not None else (0, 120, 255)
-                    cv2.polylines(frame, [polygon.astype(np.int32)], True, color, 2)
+                    cv2.polylines(annotated, [polygon.astype(np.int32)], True, color, 2)
                     x, y = polygon.min(axis=0).astype(int)
-                    cv2.putText(frame, f"{i}: {result['card_id'] or 'unknown'}", (int(x), max(18, int(y))),
+                    cv2.putText(annotated, f"{i}: {result['card_id'] or 'unknown'}", (int(x), max(18, int(y))),
                                 cv2.FONT_HERSHEY_SIMPLEX, .5, color, 1)
-                cv2.imwrite(str(output / f"frame_{frame_number:06d}.jpg"), frame)
+                cv2.imwrite(str(output / f"frame_{frame_number:06d}.jpg"), annotated)
                 rows.append({"frame": frame_number, "time_seconds": round(frame_number / fps, 3),
+                             "frame_size": [frame.shape[1], frame.shape[0]],
                              "detection_ms": detector_ms, "cards": predictions})
             frame_number += 1
         if not rows:
             raise ValueError("Video contains no decodable frames")
+        total = sum(len(row["cards"]) for row in rows)
+        accepted = sum(card["card_id"] is not None for row in rows for card in row["cards"])
         return {"kind": "unlabeled_video", "independent_accuracy": False,
                 "note": "Predictions require manual review; timings exclude GUI and video decoding. First inference includes warmup.",
                 "video": str(video), "detector": "yolo" if model is not None else "contour",
-                "sampled_frames": len(rows), "results": rows}
+                "max_width": max_width, "sampled_frames": len(rows),
+                "card_regions": total, "accepted_predictions": accepted,
+                "rejected_predictions": total - accepted, "results": rows}
     finally:
         capture.release()
 
@@ -131,6 +148,10 @@ def main():
     parser.add_argument("--model", type=Path)
     parser.add_argument("--every-seconds", type=float, default=2)
     parser.add_argument("--max-frames", type=int, default=30)
+    parser.add_argument("--max-width", type=int, default=1100,
+                        help="Processing width cap; use the source width to preserve native resolution")
+    parser.add_argument("--source-kind", choices=["real", "synthetic", "unknown"], default="unknown")
+    parser.add_argument("--source-url", help="Optional provenance URL, recorded without fetching")
     parser.add_argument("--output-dir", type=Path, default=Path("data/ygo-check"))
     args = parser.parse_args()
     try:
@@ -152,8 +173,19 @@ def main():
                 from ultralytics import YOLO
                 model = YOLO(str(args.model))
             report = inspect_video(recognizer, args.video, args.output_dir,
-                                   args.every_seconds, args.max_frames, model)
+                                   args.every_seconds, args.max_frames, model, args.max_width)
+            report.update(source_kind=args.source_kind, source_url=args.source_url,
+                          video_sha256=file_sha256(args.video))
         report.update(backbone=args.backbone, banlist_format=args.banlist_format, min_score=args.min_score)
+        root = Path(args.data_dir)
+        report["assets"] = {
+            "data_dir": str(root.resolve()),
+            "catalog_sha256": file_sha256(root / "catalog.json"),
+            "index_sha256": file_sha256(root / f"index_{args.backbone}.npy"),
+            "index_ids_sha256": file_sha256(root / f"index_{args.backbone}_ids.json"),
+            "model_path": str(args.model.resolve()) if args.model else None,
+            "model_sha256": file_sha256(args.model) if args.model else None,
+        }
         path = args.output_dir / "report.json"
         path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
         print(f"Saved {report['kind']} report to {path}")

@@ -4,6 +4,7 @@ import unittest
 from dataclasses import asdict
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -11,6 +12,7 @@ import numpy as np
 from verify_ygo import catalog_smoke, inspect_video
 from ygo_catalog import parse_card
 from ygo_recognition import YgoRecognizer
+from vision import warp
 
 
 class HeadlessChecks(unittest.TestCase):
@@ -66,6 +68,28 @@ class HeadlessChecks(unittest.TestCase):
             inspect_video(self.recognizer, self.root / "missing.mp4", self.root)
         with self.assertRaises(ValueError):
             inspect_video(self.recognizer, self.root / "missing.mp4", self.root, every_seconds=0)
+
+    def test_overlapping_crops_do_not_include_review_annotations(self):
+        video = self.root / "overlap.avi"
+        frame = np.full((480, 640, 3), (70, 80, 90), np.uint8)
+        writer = cv2.VideoWriter(str(video), cv2.VideoWriter_fourcc(*"MJPG"), 10, (640, 480))
+        self.assertTrue(writer.isOpened())
+        writer.write(frame)
+        writer.release()
+        capture = cv2.VideoCapture(str(video))
+        ok, decoded = capture.read()
+        capture.release()
+        self.assertTrue(ok)
+        polygons = [np.float32([[100, 100], [250, 100], [250, 320], [100, 320]]),
+                    np.float32([[90, 90], [270, 90], [270, 340], [90, 340]])]
+        with patch("verify_ygo.detect_cards", return_value=polygons), patch("verify_ygo.predict") as predict:
+            predict.return_value = {"card_id": None}
+            report = inspect_video(self.recognizer, video, self.root, max_frames=1, max_width=640)
+        # Inference must always receive pixels from the decoded frame, even when
+        # a prior card's outline and label lie inside the next card's crop.
+        np.testing.assert_array_equal(predict.call_args_list[1].args[1], warp(decoded, polygons[1]))
+        self.assertEqual(report["results"][0]["frame_size"], [640, 480])
+        self.assertEqual((report["card_regions"], report["rejected_predictions"]), (2, 2))
 
 
 if __name__ == "__main__":
