@@ -105,6 +105,8 @@ class App:
         self.last_scan_frame = None
 
         if self.is_ygo:
+            self.ygo_data_dir = Path(ygo_data_dir)
+            self.ygo_image_cache = ROOT / 'data' / 'ygo-reference-images'
             root.title('TableLens | Yu-Gi-Oh!')
             self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
                                                        ygo_min_score, ygo_min_margin, draw2_dir)
@@ -758,25 +760,31 @@ class App:
             f'Type: {type_line}\nATK: {atk}  DEF: {defense}  Level: {level}\n\n{desc}'
         )
         image_path = getattr(d, 'image_path', None)
-        loaded = False
         if image_path:
-            try:
-                p = Path(image_path)
-                if not p.is_absolute():
-                    p = ROOT / image_path
-                if p.exists():
-                    with Image.open(p) as source:
-                        im = source.copy()
-                    im.thumbnail((260, 350))
-                    self.detail_photo = ImageTk.PhotoImage(im)
-                    self.image_label.configure(image=self.detail_photo)
-                    self.image_status.set('Card image')
-                    loaded = True
-            except (OSError, ValueError):
-                loaded = False
-        if not loaded:
-            self.image_label.configure(image=self.preview_photo or '')
-            self.image_status.set('Video crop (reference image unavailable)')
+            path = Path(image_path)
+            bundled_paths = (path,) if path.is_absolute() else (self.ygo_data_dir / path, ROOT / path)
+            if any(self.show_ygo_image(candidate) for candidate in bundled_paths):
+                return
+        if self.show_ygo_image(self.ygo_cache_path(d.card_id)):
+            return
+        self.image_label.configure(image=self.preview_photo or '')
+        self.image_status.set('Video crop • reference image unavailable')
+        self.load_assets()
+
+    def ygo_cache_path(self, card_id):
+        return self.ygo_image_cache / f'{int(card_id)}.jpg'
+
+    def show_ygo_image(self, path):
+        try:
+            with Image.open(path) as source:
+                image = source.copy()
+            image.thumbnail((260, 350))
+        except (OSError, ValueError, Image.DecompressionBombError):
+            return False
+        self.detail_photo = ImageTk.PhotoImage(image)
+        self.image_label.configure(image=self.detail_photo)
+        self.image_status.set('Card image')
+        return True
 
     def tick(self):
         if self.pending and self.pending.done():
@@ -834,14 +842,18 @@ class App:
 
         if self.asset_pending and self.asset_pending[1].done():
             token, future = self.asset_pending
-            try:
-                future.result()
-            except Exception as e:
-                if token == self.selection_token:
-                    self.image_status.set('Video crop • reference download failed: ' + str(e))
             self.asset_pending = None
-            if self.selected_key:
-                self.retry_button.state(['!disabled'])
+            if token == self.selection_token:
+                try:
+                    path = future.result()
+                    if self.is_ygo and not self.show_ygo_image(path):
+                        raise OSError('Downloaded image could not be opened')
+                except Exception as e:
+                    self.image_status.set('Video crop • reference download failed: ' + str(e))
+                    if self.is_ygo:
+                        self.retry_button.state(['!disabled'])
+                if self.selected_key:
+                    self.retry_button.state(['!disabled'])
 
         if not self.is_ygo and self.selected_key:
             card = self.recognizer.cards[self.selected_key]
@@ -998,6 +1010,21 @@ class App:
 
     def load_assets(self, force=False):
         if self.is_ygo:
+            if self.asset_pending or self.ygo_selected is None:
+                return
+            details = self.ygo_selected.details
+            if not getattr(details, 'image_url', None):
+                return
+            from ygo_catalog import download_reference_image
+
+            self.retry_button.state(['disabled'])
+            self.image_status.set('Video crop • loading reference image…')
+            self.asset_pending = (
+                self.selection_token,
+                self.asset_pool.submit(
+                    download_reference_image, details.image_url, self.ygo_cache_path(details.card_id),
+                ),
+            )
             return
         store = getattr(self.recognizer, 'store', None)
         if not self.selected_key or not store or not hasattr(store, 'refresh'):

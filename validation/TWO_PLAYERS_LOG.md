@@ -131,3 +131,8 @@ Exit code `3` — script signals partial coverage (`LIMITATION` line present).
 - Starting HEAD `cd4807d`. Packed the status and seek controls at the bottom before the expanding body, so populated trays cannot consume their space.
 - Tested `paris-preview.mp4` at 1024 × 720 on Tk 9.0. The slider mapped in both modes. Button press/release events sought forward to frame 539/540 and backward to frame 119. Each displayed frame matched an independently decoded frame at the resulting position.
 - Switched the capture to non-file mode using the same file as input and confirmed the timeline hid. No physical camera was used. The Two Players GUI smoke also passed.
+
+## On-demand Yu-Gi-Oh! reference images
+
+- Starting HEAD `22f9d0e`. Card Details checks bundled paths and the separate `data/ygo-reference-images/<card-id>.jpg` disk cache before downloading the catalog image URL on the existing asset worker. The crop stays visible during download and on failure; validated image bytes are installed atomically. The worker does not write the catalog.
+- Tk 9.0 verification with mocked HTTP and a temporary cache passed automatic crop replacement, cache reuse across modes, bundled-path precedence, invalid response handling, and completion after switching cards or starting the Paris source. The full GUI smoke command `PYTHONDONTWRITEBYTECODE=1 .lane-local/venv-modern-tk/bin/python validation/smoke_two_players_gui.py --gui-only` passed. Live CDN availability was not tested.

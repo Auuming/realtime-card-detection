@@ -2,6 +2,7 @@
 
 import argparse
 import json
+from io import BytesIO
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -9,6 +10,7 @@ from time import monotonic, sleep
 from typing import Optional
 
 import requests
+from PIL import Image
 
 API_URL = "https://db.ygoprodeck.com/api/v7/cardinfo.php"
 FORMATS = ("tcg", "ocg", "goat")
@@ -108,6 +110,15 @@ class YgoApiClient:
         params = {"name": "|".join(names)} if names else {}
         payload = self.get(API_URL, params=params).json()
         return [parse_card(card) for card in payload["data"]]
+
+
+def download_reference_image(url: str, destination: Path) -> Path:
+    with requests.Session() as session:
+        content = YgoApiClient(session).get(url).content
+    with Image.open(BytesIO(content)) as image:
+        image.load()
+    atomic_write(destination, content)
+    return destination
 
 
 def download_catalog(
