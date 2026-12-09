@@ -29,7 +29,7 @@ Implementation: `augmentation_policy.py`, generator `augmentation_generate.py --
 
 | Field | Value |
 | --- | --- |
-| Base commit | `ac0d3fb` (branch `comvision/augmentation-v1`) |
+| Base commit | `f26731b` (branch `comvision/augmentation-v1`) |
 | Labels | `validation/real_video_labels.json` (22 quads / 7 frames; holdout split `cross-recording`) |
 | Holdout scope | `validation/HOLDOUT_SCOPE.md` |
 | Eval script | `evaluate_detector_holdout.py` |
