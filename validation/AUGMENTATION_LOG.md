@@ -29,7 +29,7 @@ Implementation: `augmentation_policy.py`, generator `augmentation_generate.py --
 
 | Field | Value |
 | --- | --- |
-| Base commit | `f26731b` (branch `comvision/augmentation-v1`) |
+| Base commit | `09f55a8` (branch `comvision/augmentation-v1`) |
 | Labels | `validation/real_video_labels.json` (22 quads / 7 frames; holdout split `cross-recording`) |
 | Holdout scope | `validation/HOLDOUT_SCOPE.md` |
 | Eval script | `evaluate_detector_holdout.py` |
@@ -58,7 +58,7 @@ python evaluate_detector_holdout.py \
 | --- | --- |
 | `data/best.pt` | **Not present** under workspace or shallow home search |
 | `gameplay-*.mp4` | **Not present** locally |
-| Unit checks | `python -m unittest test_augmentation.py test_vision.py -v` — policy + geometry (see commit after V1 scaffolding) |
+| Unit checks | `python -m unittest test_augmentation.py test_vision.py -v` — **6/6 passed** (2026-12-09, `.venv-validation` from auto-scan lane) |
 
 **Limitation:** V0 numeric holdout TP/FP/FN **not fabricated**. Re-run commands when clips and `data/best.pt` are available.
 
@@ -134,4 +134,4 @@ python augmentation_generate.py --version v2 \
 
 | Date | Branch | Head | Note |
 | --- | --- | --- | --- |
-| 2026-12-09 | `comvision/augmentation-v1` | (pending commit) | Log created; V2 policy recorded; V0/V1 scaffolding |
+| 2026-12-09 | `comvision/augmentation-v1` | `f26731b` | Log created; V2 policy recorded; V0/V1 scaffolding; tests green |
