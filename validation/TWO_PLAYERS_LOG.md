@@ -3,7 +3,7 @@
 **Worktree:** `/Users/kaiartty/.t3/worktrees/realtime-card-detection/comvision-two-players-de3c8e990a54d08d`  
 **Branch:** `comvision/two-players`  
 **Base (merge-base with main):** `ac0d3fb947ffb1947a8c7ef24bdeb3b30a91968c`  
-**Head:** _(see git commit after implementation)_
+**Head:** `204bf62fbd00ddcd7afcc2696c3f09b558449c41`
 
 ## Scope implemented
 
