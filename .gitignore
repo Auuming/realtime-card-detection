@@ -1,4 +1,5 @@
 .venv/
 __pycache__/
 data/
+yolo11n.pt
 *.avi

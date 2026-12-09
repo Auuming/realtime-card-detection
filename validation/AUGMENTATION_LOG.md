@@ -142,87 +142,93 @@ python evaluate_yolo_labels.py --model data/artifacts/v0-pilot/checkpoints/pilot
 - Fixed CLI gaps: `--seed` on generate; `--project` / `--name` / `--seed` on train; `project` path **`.resolve()`** so runs stay in this worktree (first smoke run briefly wrote under another repo when project was relative).
 - Real-footage holdout still blocked (no MP4s). Pilot metrics are **optimistic** (synthetic val); real-gameplay eval still required.
 
-**V1 paired run:** **Practical** on same machine — `augmentation_generate.py --ygo-dir data/ygo-demo` smoke already green; next step is full-count V1 synth + retrain with frozen lock params and compare pilot val **plus** real holdout when clips exist.
+---
+
+## Matched V1–V3 pilot progression (vs V0 YOLO11n pilot)
+
+**Common training contract** (matched to V0 pilot; lock file allows 60 epochs for production):
+
+| Parameter | Value |
+| --- | --- |
+| Init weights | `yolo11n.pt` (fresh each run; **not** fine-tune from V0 pilot) |
+| Catalog | `data/ygo-demo` |
+| Train scenes | `count=400`, `seed=42` |
+| Val scenes per generator | `max(10, count//5)=80` (generator-native val; **not** used for cross-version compare) |
+| Epochs | **20** (bounded pilot; lock file `epochs=60`) |
+| `imgsz` / `batch` | 640 / 4 |
+| Device | **mps** |
+| Train `seed` | 42 |
+| Real tabletop `--backgrounds` | **None** (solid random / procedural only — documented gap) |
+
+**Generator differences:**
+
+| Version | Branch | Generator | Train-specific aug |
+| --- | --- | --- | --- |
+| V0 pilot | `comvision/augmentation-v1` | `train.py generate` | perspective grid, light blur/brightness |
+| V1 | `comvision/augmentation-v1` | `augmentation_generate.py v1` | + localized glare (p≈0.55), hard negatives, empty frames |
+| V2 | `comvision/augmentation-v2` | `v2` | + hand occlusion, overlap; V2 label policy (no `fp_eval` boxes at this scale) |
+| V3 | `comvision/augmentation-v3` | `v3` | + directional motion blur subset |
+
+**Checkpoints (gitignored):**
+
+| Model | Path | SHA-256 |
+| --- | --- | --- |
+| V0 pilot | `data/artifacts/v0-pilot/checkpoints/pilot-yolo11n-best.pt` | `21a6292a…` |
+| V1 | `data/artifacts/v1/checkpoints/v1-yolo11n-best.pt` | `7b958acd…` |
+| V2 | `data/artifacts/v2/checkpoints/v2-yolo11n-best.pt` | `adc7c7ab0371ce325913795c14cc0a930970fcbe09e56e5b0455f45ac10a5378` |
+| V3 | `data/artifacts/v3/checkpoints/v3-yolo11n-best.pt` | `f3586db9a2918288f5845c7451cd8c1f74c8251f05747dc2c22a5eead64c83f5` |
+
+**Fixed holdouts** (see `validation/HOLDOUT_FIXTURES.md`):
+
+- `data/artifacts/holdout-fixed/identity-val/` — pinned V0 val bytes  
+- `data/artifacts/holdout-fixed/glare-challenge/` — 80 glare scenes, `split_seed=42`, `scene_seed=4242`  
+- Matrix JSON: `data/artifacts/metrics/holdout-all-versions.json`
+
+### Synthetic holdout results (@ conf=0.25, IoU≥0.5)
+
+| Model | Identity val P/R | Glare challenge P/R |
+| --- | --- | --- |
+| V0 pilot | 1.0 / 1.0 (274/274) | 1.0 / 1.0 (213/213) |
+| V1 | 1.0 / 1.0 | 1.0 / 1.0 |
+| V2 | 1.0 / 1.0 | 1.0 / 1.0 |
+| V3 | 1.0 / 1.0 | 1.0 / 1.0 |
+
+**Limitation:** Pinned synthetic fixtures are **in-distribution** for these small YOLO11n pilots; they do **not** separate V0–V3 (all saturate).
+
+### Exploratory public clip (Lane A; **not** `real_video_labels` holdout)
+
+Lane A excerpt: `theme-later-public.mp4` ([theme URL](https://www.youtube.com/watch?v=zarmUlfdNjg) ~4:00+, different transcode than original benchmark clips). `explore_public_clip.py` — detection counts every 90 frames:
+
+| Model | Detections per sample (8 frames) |
+| --- | --- |
+| V0 pilot | six on each sample (stable ~6) |
+| V1 | 0–1 (mostly **0**; sharp drop vs V0) |
+| V2 | 2–3 |
+| V3 | 0–1 (late frames **0**) |
+
+JSON: `data/artifacts/exploratory/theme-later-v{0_pilot,v1,v2,v3}.json`
+
+### Integration recommendation (updated)
+
+- **Do not promote V1–V3** over **V0 pilot** on deployment evidence: exploratory real clip shows **V1/V3 regression** vs V0 despite perfect synthetic holdouts.
+- **Still blocked:** original frame-aligned `gameplay-theme.mp4` / `gameplay-paris.mp4`, `data/best.pt` (YOLO26n), real tabletop background photos, full 60-epoch lock-file runs, V2 `labels_fp_eval` density at production counts.
+- **Next:** real labeled holdout + playmat `--backgrounds`; consider training from V0 pilot weights or mixing baseline+synth ratio before accepting V1 glare.
 
 ---
 
 ## V1 — localized sleeve glare + real backgrounds + negatives
 
-**Branch:** `comvision/augmentation-v1`  
-**Adds:** localized glare on card surface, optional `--backgrounds` tabletop/playmat photos, empty frames (no cards), card-like hard negatives.
-
-**Generator:**
-
-```sh
-python augmentation_generate.py --version v1 \
-  --output data/artifacts/v1/synthetic \
-  --count 2000 \
-  --backgrounds /path/to/playmat-photos \
-  --seed 42
-```
-
-**Train (same hyperparameters as lock file):**
-
-```sh
-python train.py train --data data/artifacts/v1/synthetic/dataset.yaml --device cpu --epochs 60 --batch 4 --imgsz 640
-```
-
-**Smoke (2026-12-09, demo catalog):**
-
-```sh
-python augmentation_generate.py --version v1 --output data/artifacts/smoke/v1 \
-  --count 8 --ygo-dir data/ygo-demo --seed 42
-# likewise v2, v3 → data/artifacts/smoke/v{1,2,3}/
-```
-
-| Version | Train images | `train_stats` (train split) | Notes |
-| --- | ---: | --- | --- |
-| v1 | 8 | 25 labels, 1 negative frame | `dataset.yaml` + `augmentation_meta.json` OK |
-| v2 | 8 | 8 train labels, 0 `fp_eval` (light occlusion at n=8) | `labels_fp_eval/` dirs created |
-| v3 | 8 | 19 train labels, 0 negatives | motion blur on subset |
-
-Full **count=2000** generate/train **not run** (time/compute); smoke proves pipeline on `ygo-demo`.
-
-| Step | Outcome |
-| --- | --- |
-| Generate (full) | Pending — smoke only |
-| Train | **Not run** |
+**Status:** Matched pilot **complete** on `comvision/augmentation-v1` (`data/artifacts/v1/`).
 
 ---
 
 ## V2 — hand occlusion + overlapping cards
 
-**Branch:** `comvision/augmentation-v2` (after V1 merges or forks from V1 head)  
-**Adds:** procedural hand patches, denser placement, V2 label policy + `labels_fp_eval/`.
-
-**Generator:**
-
-```sh
-python augmentation_generate.py --version v2 \
-  --output data/artifacts/v2/synthetic \
-  --count 2000 --backgrounds /path/to/playmat-photos
-```
-
-**Regression gate:** After retrain, compare `evaluate_detector_holdout.py` on **fully visible stationary** targets (manifest scope) vs V0 metrics; report misses, false positives, and regressions separately for holdout split.
-
----
+**Status:** Matched pilot **complete** on `comvision/augmentation-v2` (`data/artifacts/v2/`).
 
 ## V3 — directional motion blur
 
-**Branch:** `comvision/augmentation-v3` (after V2)  
-**Adds:** oriented motion blur kernel on subset of frames (`augmentation_generate.py --version v3`).
-
----
-
-## Integration recommendation (data-driven)
-
-| Stage | Promote when |
-| --- | --- |
-| V1 | Holdout recall/precision ≥ V0 YOLO (or contour if no weights) **and** FP rate on hard-negative frames does not increase on holdout |
-| V2 | Fully-visible stationary holdout **does not regress** vs V1; FP eval set documents occlusion FPs without polluting train mAP |
-| V3 | Same stationary holdout guardrail; motion blur improves synthetic val only if holdout neutral |
-
-**Current recommendation:** **Stay on V0 checkpoint** until local V0 holdout numbers exist; proceed V1→V2→V3 only with measured holdout reports per stage.
+**Status:** Matched pilot **complete** on `comvision/augmentation-v3` (`data/artifacts/v3/`).
 
 ---
 
