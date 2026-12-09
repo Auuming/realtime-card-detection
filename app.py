@@ -155,7 +155,6 @@ class App:
         self.scrubbing = False
         self.split_ratio = 0.5
         self.split_dragging = False
-        self.tray_tile_photos = []
         self.scale = 1.0
         self.offset = (0, 0)
 
@@ -451,45 +450,48 @@ class App:
     def refresh_player_trays(self):
         if not self.two_player_enabled() or self.tray_a_inner is None:
             return
-        for inner in (self.tray_a_inner, self.tray_b_inner):
-            for child in inner.winfo_children():
-                child.destroy()
-        self.tray_tile_photos = []
-        if self.detection_frame is None:
-            return
-        height, width = self.detection_frame.shape[:2]
-        player_a, player_b = partition_indices(
-            self.boxes,
-            (height, width),
-            self.split_axis(),
-            self.split_ratio,
-        )
+        frame = self.detection_frame
+        player_a, player_b = (), ()
+        if frame is not None:
+            player_a, player_b = partition_indices(
+                self.boxes, frame.shape[:2], self.split_axis(), self.split_ratio,
+            )
         for inner, indices in ((self.tray_a_inner, player_a), (self.tray_b_inner, player_b)):
-            for idx in indices:
-                pts = self.boxes[idx]
+            tiles = inner.winfo_children()
+            for tile in tiles[len(indices):]:
+                tile.destroy()
+            for slot, idx in enumerate(indices):
+                if slot < len(tiles):
+                    tile = tiles[slot]
+                    thumb_label, text_label = tile.winfo_children()
+                else:
+                    tile = ttk.Frame(inner, padding=2)
+                    tile.pack(side='left', padx=2, pady=2)
+                    thumb_label = ttk.Label(tile)
+                    thumb_label.pack()
+                    text_label = ttk.Label(tile, font=('Segoe UI', 8), justify='center')
+                    text_label.pack()
+                    for widget in (tile, thumb_label, text_label):
+                        widget.bind(
+                            '<Button-1>',
+                            lambda _event, card_tile=tile: self.select_card_by_index(card_tile.card_index),
+                        )
+                if getattr(tile, 'snapshot', None) is not frame or tile.card_index != idx:
+                    tile.snapshot = frame
+                    tile.card_index = idx
+                    try:
+                        crop = warp(frame, self.boxes[idx])
+                        preview = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
+                        preview.thumbnail((56, 78))
+                        thumb_label.photo = ImageTk.PhotoImage(preview)
+                    except (cv2.error, ValueError):
+                        thumb_label.photo = None
+                    thumb_label.configure(image=thumb_label.photo or '')
                 name, status = self._card_tile_label(idx)
                 tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
-                tile = ttk.Frame(inner, padding=2)
-                tile.pack(side='left', padx=2, pady=2)
-                thumb_label = ttk.Label(tile)
-                thumb_label.pack()
-                try:
-                    crop = warp(self.detection_frame, pts)
-                    preview = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
-                    preview.thumbnail((56, 78))
-                    photo = ImageTk.PhotoImage(preview)
-                    self.tray_tile_photos.append(photo)
-                    thumb_label.configure(image=photo)
-                except (cv2.error, ValueError):
-                    pass
-                caption = f'{name[:22]}\n[{tag}]' if len(name) > 22 else f'{name}\n[{tag}]'
-                text_label = ttk.Label(tile, text=caption, font=('Segoe UI', 8), justify='center')
-                text_label.pack()
-                for widget in (tile, thumb_label, text_label):
-                    widget.bind(
-                        '<Button-1>',
-                        lambda _e, card_index=idx: self.select_card_by_index(card_index),
-                    )
+                caption = f'{name[:22]}\n[{tag}]'
+                if text_label.cget('text') != caption:
+                    text_label.configure(text=caption)
 
     def on_canvas_press(self, event):
         if self.two_player_enabled() and self.detection_frame is not None:

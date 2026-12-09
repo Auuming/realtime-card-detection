@@ -217,6 +217,11 @@ def run_smoke() -> list[str]:
             canvas_bottom = canvas.winfo_rooty() + canvas.winfo_height()
             assert caption_bottom <= canvas_bottom, 'card caption is clipped'
     lines.append('tray_captions: both captions fit within their trays')
+    trays = (app.tray_a_inner, app.tray_b_inner)
+    tiles_before = [tray.winfo_children() for tray in trays]
+    app.refresh_player_trays()
+    assert [tray.winfo_children() for tray in trays] == tiles_before
+    lines.append('tray_refresh: existing tile widgets reused')
     lines.append(f'top_bottom_default: tray A={a0} tray B={b0}')
 
     # Drag split — reassign without rescan

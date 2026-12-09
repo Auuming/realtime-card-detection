@@ -115,3 +115,10 @@ Exit code `3` — script signals partial coverage (`LIMITATION` line present).
 - Input `~/.t3/comvision-assets/paris-preview.mp4` is a real Paris duel excerpt supplied by the parent thread. OpenCV decoded the first frame at 1920 × 1080. Relaunched the app with this clip, Auto-Scan, and Two Players using the contour detector and gradient-art recognizer.
 - Tray height now follows its contents so captions and status tags fit. Restoring Single Field puts Field Cards back above the details text.
 - `PYTHONDONTWRITEBYTECODE=1 .lane-local/venv-modern-tk/bin/python validation/smoke_two_players_gui.py --gui-only` passed tray-caption bounds, both axes, drag/reset, matching tile details, and Single Field restore. This automated run uses synthetic detections for recognizer results. Real-footage recognition accuracy remains for visual inspection.
+
+## Tray refresh and Paris playmat detections
+
+- Starting HEAD `4aed938`. The user's screen recording showed empty playmat zones in both trays and frequent changes to captions.
+- Removed the temporary `local.tablelens.paris-preview` launchd job. It could restart the process after the application window closed.
+- Tray refresh keeps existing widgets and updates captions only when the displayed name or status changes. The Tk smoke verifies widget reuse, caption bounds, both axes, reassignment, reset, tile details, and Single Field restore.
+- On six frames of `paris-preview.mp4` at 0–10 seconds, contour detection returned 15–16 regions, including empty playmat zones. The local DRAW2 YOLO weights returned 3–5 regions at confidence .25 and detector size 1920, with no observed empty playmat zones in that sample. Gameplay can still change detections when cards move or hands cover them.
