@@ -44,3 +44,32 @@ Code inspection also found that a paused recognition exception remains Pending. 
 ## Next step
 
 Locate the recorded clips and matching prepared DRAW2 weights, classifier and catalog/index. Replay continuously and paused at the same frame, measure detection, recognition and display lag separately, and label a real move, swap and removal. Check the sidebar during seek and verify that plausible look-alike swaps clear or correct the old names. Webcam and physical cards are deferred until the team meets.
+
+## Follow-up with verified DRAW2 assets
+
+Follow-up base `b3c83721a77b8af25b51d76e0fbc60434572dbcf`. Tested implementation remains `fae2f5297b36d3f418aaa1b29d199a5f8f1b2a0a`. Verified the supplied ZIP at `~/.t3/comvision-assets/tablelens-demo-data.zip` with `shasum -a 256`. Result `84decdadb8472963136700367fd4a61e0367f8d21cae2652b1309b563ee12128`. Confirmed `data/` is ignored and extracted only `data/draw2/*` and `data/ygo-demo/*` there. The ZIP contains no videos or legacy `best.pt`. The demo launcher passed its pinned model checksum and reference ID checks. Loaded 14,711 catalog records and 1,004 indexed references. The full suite passed **39/39** again with Ultralytics 8.4.228, PyTorch 2.15.0, ONNX Runtime 1.32.0 and OpenCV 5.0.0.93.
+
+### Recorded gameplay with production models
+
+All four public watch URLs in the demo manifest responded with HTTP 200 through YouTube's oEmbed endpoint, and `yt-dlp --simulate` resolved all four source IDs. Retrieved one public excerpt in the lane only, using `yt-dlp 2026.12.6 --download-sections '*4:00-4:35'` and the imageio-ffmpeg 0.8.2 binary. It was the [theme recording](https://www.youtube.com/watch?v=zarmUlfdNjg&t=240s), with 1920×1080 decoded frames, OpenCV ~29.97 FPS, SHA-256 `928961a57f12dc96eac454019a5b81c6cfa2478970a84bf20ea5b6c317b4625e`. This newly retrieved excerpt has its own frame numbering and bytes. The original five local benchmark clips and their exact frame alignment remain unavailable. The other public sources were checked for availability only.
+
+Commands from the lane root, using the lane-local `YOLO_CONFIG_DIR="$PWD/data/lane-a/ultralytics"`:
+
+```sh
+PYTHONDONTWRITEBYTECODE=1 rtk .venv-validation/bin/python -m unittest discover -q
+PYTHONDONTWRITEBYTECODE=1 rtk .venv-validation/bin/python run_demo.py --headless --video data/lane-a/theme-later-public.mp4 --output-dir data/lane-a/headless-real --every-seconds 5 --max-frames 7
+PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 rtk .venv-validation/bin/python -u .venv-validation/real_probe.py
+```
+
+- **Headless sampling** produced 52 region predictions, 18 accepted IDs and 34 rejections across seven frames. Counts describe outputs on this clip. Identity and localization accuracy require frame-aligned ground truth.
+- **Continuous playback** ran the actual app loop starting at decoded frame 300 for 13 wall-clock seconds with a 20 ms polling interval and mocked Tk widgets. Initial detection published eight Pending regions. The first completed scan published three names and four Unknowns across seven current regions after one detector box dropped. Subsequent changes included regions returning to Pending when appearance changed. By displayed frame 414 the name near (600, 600) had reverted to Pending while hands covered the card group. At frame 425 it was Unknown after the group was picked up. By frame 481 the region was gone. These are display-state observations aligned to visually inspected frames. The name's identity was not independently verified, and this segment had no verified two-card swap.
+- **Paused playback** held frame 300 for five seconds. Eight Pending regions appeared at 0.47 s, then three names and five Unknowns at 2.06 s. Exactly one scan completed, with no scan errors. This run reused the loaded detector and matcher from continuous playback.
+- **Worker timings** during playback were median 419.48 ms detection (295.52–1969.76 ms, 23 calls, initial warmup included) and 1400.88 ms recognition including crop warp (1223.36–1713.66 ms, six batches of 6–8 regions). On the fixed paused frame they were 430.01 ms detection and 1567.53 ms for the eight-region scan. The playback harness and sampled headless run briefly overlapped on the same CPU, so these timings describe this run under shared load. They exclude capture, queue wait and display, and do not represent a desktop frame-rate benchmark.
+
+### Generated composite with production models
+
+Ran `PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 rtk .venv-validation/bin/python -u .venv-validation/production_replay.py` with the same preset. The probe used the earlier stage layout with 24 frames per stage and a 1920×1080 output. It pasted catalog images for Dark Magical Circle (47222536) and Magician's Rod (7084129). The preset's standalone headless launcher sampled six stages and returned the expected seven named regions, with no regions on the empty or generated distractor frames. The launcher's report labels any input as `real`, including this generated composite.
+
+During continuous playback, the prior overlay names lasted about 254 ms on the 30 px move, 269 ms after the displayed swap, and 460 ms / 269 ms after the two removal transitions. On the swap both old labels cleared to Pending with the next detected snapshot, and the correct new locations had names by frame 54 (swap at 48). Pausing on the initial frame resolved both Pending boxes; seeking to the distractor briefly showed the old field count and then cleared it. The production detector did not propose the distractor, and a separate direct matcher query on its crop returned no match. Continuous median worker times were 247.16 ms detection and 285.64 ms per scan batch of 1–2; the paused medians were 240.86 ms for two detector calls and 241.17 ms for the single two-card scan.
+
+The generated swap shows the position and appearance gate clearing the names for this image pair. The earlier equal-grayscale failure remains a reproducible association limitation. Check a close look-alike swap in recorded gameplay and reproduce the historical labeled benchmark once the original clips are available. Webcam and physical cards remain deferred.
