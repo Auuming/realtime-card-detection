@@ -122,3 +122,6 @@ Exit code `3` — script signals partial coverage (`LIMITATION` line present).
 - Removed the temporary `local.tablelens.paris-preview` launchd job. It could restart the process after the application window closed.
 - Tray refresh keeps existing widgets and updates captions only when the displayed name or status changes. The Tk smoke verifies widget reuse, caption bounds, both axes, reassignment, reset, tile details, and Single Field restore.
 - On six frames of `paris-preview.mp4` at 0–10 seconds, contour detection returned 15–16 regions, including empty playmat zones. The local DRAW2 YOLO weights returned 3–5 regions at confidence .25 and detector size 1920, with no observed empty playmat zones in that sample. Gameplay can still change detections when cards move or hands cover them.
+
+- The tray canvas now uses the same themed background as its contents, so an empty tray does not reveal a contrasting background. The GUI smoke passed with the background change.
+- A timed five-second GUI run of the Paris excerpt with DRAW2 completed the normal window close. At close, the app reported five detected regions and a ready recognizer. Visual confirmation of flicker on the user's display remains pending.

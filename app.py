@@ -342,7 +342,10 @@ class App:
         ttk.Label(outer, text=title, font=('Segoe UI', 10, 'bold')).pack(anchor='w', padx=4, pady=(4, 0))
         row = ttk.Frame(outer)
         row.pack(fill='x', padx=4, pady=(0, 4))
-        canvas = tk.Canvas(row, height=92, bg='#1a2430', highlightthickness=0)
+        tray_background = ttk.Style(row).lookup('TFrame', 'background')
+        if not tray_background:
+            tray_background = row.winfo_toplevel().cget('background')
+        canvas = tk.Canvas(row, height=92, bg=tray_background, highlightthickness=0)
         scroll = ttk.Scrollbar(row, orient='horizontal', command=canvas.xview)
         canvas.configure(xscrollcommand=scroll.set)
         canvas.pack(side='top', fill='x', expand=True)
