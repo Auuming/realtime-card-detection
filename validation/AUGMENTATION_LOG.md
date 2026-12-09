@@ -54,7 +54,7 @@ Implementation: `augmentation_policy.py`, generator `augmentation_generate.py --
 
 | Field | Value |
 | --- | --- |
-| Base commit | `7b0f920` (branch `comvision/augmentation-v1`) |
+| Base commit | `733be51` (branch `comvision/augmentation-v1`) |
 | Labels | `validation/real_video_labels.json` (22 quads / 7 frames; holdout split `cross-recording`) |
 | Holdout scope | `validation/HOLDOUT_SCOPE.md` |
 | Eval script | `evaluate_detector_holdout.py` |
@@ -179,4 +179,4 @@ python augmentation_generate.py --version v2 \
 | 2026-12-09 | `comvision/augmentation-v1` | `a9ba8d7` | Log created; V2 policy recorded; V0/V1 scaffolding; tests green |
 | 2026-12-09 | `comvision/augmentation-v2` | `efa33d0` | Lane branch for V2 hand/overlap training runs |
 | 2026-12-09 | `comvision/augmentation-v3` | `f710ec5` | Lane branch for V3 motion-blur training runs |
-| 2026-12-09 | `comvision/augmentation-v1` | (pending) | Demo ZIP extracted; V1–V3 smoke; DRAW2≠best.pt documented |
+| 2026-12-09 | `comvision/augmentation-v1` | `7b0f920` | Demo ZIP extracted; V1–V3 smoke; DRAW2≠best.pt documented |
