@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "labeler": "assistant visual estimate; iteratively verified on mat-crop preview overlays (v3); independent of model outputs",
+  "scope": "Face-up gold-sleeve field cards on the central playmat. Purple sleeve columns, pause marker, overlays, and deck backs excluded.",
+  "v2_policy": "train_full counts toward GT; fp_eval_edge excluded from GT; skip_hand_covered excluded.",
+  "source": {
+    "video_id": "hoVruRQLncY",
+    "url": "https://www.youtube.com/watch?v=hoVruRQLncY",
+    "title": "Yu-Gi-Oh! World Championship 2025 / DAY2",
+    "local_file": "data/artifacts/youtube-eval/wc-day2-hoVruRQLncY.mp4",
+    "section_start_sec": 6000,
+    "section_end_sec": 6120,
+    "note": "v9W48S_EXN0 @420s was rules-only; not used. New source vs existing manifests."
+  },
+  "frames_root": "data/artifacts/youtube-eval/frames-wc",
+  "region": [281, 86, 998, 633],
+  "inference": { "conf": 0.25, "imgsz": 640, "box_iou_threshold": 0.5 },
+  "frames": [
+    {
+      "frame": 4140,
+      "file": "wc_frame_004140.jpg",
+      "source_time_sec": 6069.069,
+      "cards": [
+        { "bbox_xyxy": [581, 386, 636, 451], "visibility": "train_full", "notes": "center-left gold column" },
+        { "bbox_xyxy": [498, 355, 558, 415], "visibility": "train_full", "notes": "horizontal center monster" },
+        { "bbox_xyxy": [811, 206, 866, 276], "visibility": "train_full" },
+        { "bbox_xyxy": [811, 301, 866, 371], "visibility": "train_full" },
+        { "bbox_xyxy": [811, 396, 866, 466], "visibility": "train_full" },
+        { "bbox_xyxy": [811, 491, 866, 561], "visibility": "fp_eval_edge", "notes": "heavy sleeve glare (V2 bucket)" }
+      ],
+      "ignore": [[0, 0, 280, 720], [999, 0, 1280, 720]]
+    },
+    {
+      "frame": 4020,
+      "file": "wc_frame_004020.jpg",
+      "source_time_sec": 6067.067,
+      "cards": [
+        { "bbox_xyxy": [579, 384, 634, 449], "visibility": "train_full" },
+        { "bbox_xyxy": [496, 353, 556, 413], "visibility": "train_full" },
+        { "bbox_xyxy": [809, 204, 864, 274], "visibility": "train_full" },
+        { "bbox_xyxy": [809, 299, 864, 369], "visibility": "train_full" },
+        { "bbox_xyxy": [809, 394, 864, 464], "visibility": "train_full" }
+      ],
+      "ignore": [[0, 0, 280, 720], [999, 0, 1280, 720]]
+    },
+    {
+      "frame": 6660,
+      "file": "wc_frame_006660.jpg",
+      "source_time_sec": 6111.111,
+      "cards": [
+        { "bbox_xyxy": [583, 388, 638, 453], "visibility": "train_full" },
+        { "bbox_xyxy": [500, 357, 560, 417], "visibility": "train_full" },
+        { "bbox_xyxy": [812, 208, 867, 278], "visibility": "train_full" },
+        { "bbox_xyxy": [812, 303, 867, 373], "visibility": "skip_hand_covered", "notes": "hand shuffle occlusion" }
+      ],
+      "ignore": [[0, 0, 280, 720], [999, 0, 1280, 720], [540, 180, 760, 520]]
+    }
+  ]
+}

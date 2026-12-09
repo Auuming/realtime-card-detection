@@ -232,6 +232,12 @@ JSON: `data/artifacts/exploratory/theme-later-v{0_pilot,v1,v2,v3}.json`
 
 ---
 
+## YouTube WC holdout (9 Dec 2026)
+
+New source **hoVruRQLncY** (not in existing manifests). Labels: `validation/youtube_wc_holdout_labels.json`; report: `validation/YOUTUBE_WC_HOLDOUT_REPORT.md`. Legacy comparator: `data/artifacts/legacy-comparator/best.pt` from `TableLens-review-full.zip` (see report — metadata shows `yolo11n`/`epochs=60`, not verified YOLO26/65ep Discord file). **V0–V3 pilots unchanged**; all comparators **0% recall** on 13 hand-labeled field cards at conf 0.25.
+
+---
+
 ## Changelog
 
 | Date | Branch | Head | Note |
