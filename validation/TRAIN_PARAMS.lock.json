@@ -1,0 +1,11 @@
+{
+  "description": "Frozen training hyperparameters for augmentation A/B runs. Do not change between V0–V3 detector retrains.",
+  "base_weights": "yolo11n.pt",
+  "epochs": 60,
+  "imgsz": 640,
+  "batch": 4,
+  "device_default": "cpu",
+  "seed": 42,
+  "project": "runs",
+  "name": "card_detector"
+}

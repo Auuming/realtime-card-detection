@@ -24,6 +24,39 @@ def warp(frame, points):
     dest = np.float32([[0, 0], [251, 0], [251, 351], [0, 351]])
     return cv2.warpPerspective(frame, cv2.getPerspectiveTransform(order(points), dest), SIZE)
 
+
+def detect_cards(frame, model=None, confidence=.35, max_area_fraction=None, image_size=None):
+    """Shared headless detector path (contour baseline or YOLO + local corner refine)."""
+    if max_area_fraction is not None and not 0 < max_area_fraction <= 1:
+        raise ValueError("max_area_fraction must be between 0 and 1")
+
+    def bounded(regions):
+        if max_area_fraction is None:
+            return regions
+        maximum = frame.shape[0] * frame.shape[1] * max_area_fraction
+        return [p for p in regions if cv2.contourArea(p.astype(np.float32)) <= maximum]
+
+    if model is None:
+        return bounded(detect(frame))
+    options = {"imgsz": image_size} if image_size is not None else {}
+    prediction = model.predict(frame, verbose=False, conf=confidence, **options)[0]
+    if prediction.obb is not None:
+        return bounded([
+            order(points) for points in prediction.obb.xyxyxyxy.cpu().numpy()
+            if np.isfinite(points).all() and cv2.contourArea(points) > 1
+        ])
+    points = []
+    for x1, y1, x2, y2 in prediction.boxes.xyxy.cpu().numpy():
+        pts = np.float32([[x1, y1], [x2, y1], [x2, y2], [x1, y2]])
+        left, top = np.maximum(pts[0].astype(int) - 8, 0)
+        right, bottom = np.minimum(pts[2].astype(int) + 8, [frame.shape[1], frame.shape[0]])
+        if right <= left or bottom <= top:
+            continue
+        local = detect(frame[top:bottom, left:right], min_area=600)
+        points.append(local[0] + [left, top] if local else pts)
+    return bounded(points)
+
+
 def detect(frame, min_area=2200):
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     gray = cv2.GaussianBlur(gray, (5, 5), 0)
