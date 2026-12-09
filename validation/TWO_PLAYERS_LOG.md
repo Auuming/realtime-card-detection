@@ -125,3 +125,9 @@ Exit code `3` — script signals partial coverage (`LIMITATION` line present).
 
 - The tray canvas now uses the same themed background as its contents, so an empty tray does not reveal a contrasting background. The GUI smoke passed with the background change.
 - A timed five-second GUI run of the Paris excerpt with DRAW2 completed the normal window close. At close, the app reported five detected regions and a ready recognizer. Visual confirmation of flicker on the user's display remains pending.
+
+## Paris seek controls at minimum window size
+
+- Starting HEAD `cd4807d`. Packed the status and seek controls at the bottom before the expanding body, so populated trays cannot consume their space.
+- Tested `paris-preview.mp4` at 1024 × 720 on Tk 9.0. The slider mapped in both modes. Button press/release events sought forward to frame 539/540 and backward to frame 119. Each displayed frame matched an independently decoded frame at the resulting position.
+- Switched the capture to non-file mode using the same file as input and confirmed the timeline hid. No physical camera was used. The Two Players GUI smoke also passed.

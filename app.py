@@ -211,7 +211,6 @@ class App:
             self.reset_split_button.pack(side='left', padx=4)
 
         body = ttk.Frame(root)
-        body.pack(fill='both', expand=True)
         self.main_column = ttk.Frame(body)
         self.main_column.pack(side='left', fill='both', expand=True)
         self.main_column.grid_columnconfigure(0, weight=1)
@@ -291,7 +290,9 @@ class App:
             self.status = tk.StringVar(value=f'Ready | {det_label} | {ygo_status}')
         else:
             self.status = tk.StringVar(value='Ready | ' + det_label)
-        ttk.Label(root, textvariable=self.status, padding=8).pack(fill='x')
+        self.status_bar = ttk.Label(root, textvariable=self.status, padding=8)
+        self.status_bar.pack(side='bottom', fill='x')
+        body.pack(fill='both', expand=True)
         self.timeline = ttk.Frame(root, padding=(10, 0, 10, 8))
         self.playhead = tk.DoubleVar()
         self.time_text = tk.StringVar()
@@ -586,7 +587,7 @@ class App:
                 self.video_fps = fps
                 self.seek_bar.configure(to=max(1, self.video_frames - 1))
                 self.update_timeline(0)
-                self.timeline.pack(fill='x')
+                self.timeline.pack(before=self.status_bar, side='bottom', fill='x')
         self.status.set('Running | click a card for details')
 
     def toggle(self):
