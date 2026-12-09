@@ -88,6 +88,7 @@ if __name__ == '__main__':
     gen.add_argument('--ygo-dir',type=Path,default=DATA/'ygo',help='Yu-Gi-Oh! data directory containing images/')
     gen.add_argument('--output',type=Path,default=DATA/'synthetic')
     gen.add_argument('--count',type=int,default=2000)
+    gen.add_argument('--seed',type=int,default=42,help='RNG seed for identity split and scene layout')
     gen.add_argument('--backgrounds',type=Path,help='Folder of your own tabletop/playmat photos')
     train = sub.add_parser('train')
     train.add_argument('--data',default=str(DATA/'synthetic/dataset.yaml'))
@@ -95,9 +96,22 @@ if __name__ == '__main__':
     train.add_argument('--epochs',type=int,default=60)
     train.add_argument('--batch',type=int,default=4)
     train.add_argument('--imgsz',type=int,default=640,help='Training image size (640 fast, 960 sharper)')
+    train.add_argument('--project',type=Path,help='Ultralytics project dir (default: runs/)')
+    train.add_argument('--name',default='card_detector',help='Ultralytics run name')
+    train.add_argument('--seed',type=int,default=0,help='Ultralytics training seed')
     args = p.parse_args()
     if args.command == 'generate':
-        generate(args.output,args.count,args.backgrounds,source=args.source,ygo_dir=args.ygo_dir)
+        generate(args.output,args.count,args.backgrounds,seed=args.seed,source=args.source,ygo_dir=args.ygo_dir)
     else:
         from ultralytics import YOLO
-        YOLO('yolo11n.pt').train(data=args.data,epochs=args.epochs,imgsz=args.imgsz,batch=args.batch,device=args.device,project=str(ROOT/'runs'),name='card_detector')
+        project = str((args.project or (ROOT / 'runs')).resolve())
+        YOLO('yolo11n.pt').train(
+            data=args.data,
+            epochs=args.epochs,
+            imgsz=args.imgsz,
+            batch=args.batch,
+            device=args.device,
+            project=project,
+            name=args.name,
+            seed=args.seed,
+        )
