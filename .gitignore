@@ -1,4 +1,6 @@
-.venv/
+.venv
+.venv-tk/
 __pycache__/
 data/
+.lane-local/
 *.avi

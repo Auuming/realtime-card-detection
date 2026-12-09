@@ -1,5 +1,52 @@
 # TableLens
 
+## Real-footage demo preset
+
+The `codex/ygo-video-validation` branch includes a DRAW2 oriented detector and guarded classifier, with cached artwork/geometry verification. See [demo setup and measured limitations](validation/DEMO_GUIDE.md).
+
+```sh
+python -m pip install -r requirements-demo.txt
+python prepare_demo.py
+python run_demo.py --video /path/to/duel.mp4
+```
+
+A physical card is unnecessary for recorded-video testing. This preset uses published pretrained models; our changes integrate and verify them. The original DINOv2 path remains available below.
+
+## Validate without physical cards
+
+Use the prepared `data/ygo/` catalog for a recognition smoke check:
+
+```sh
+python verify_ygo.py --catalog-smoke --samples 12 --backbone dinov2
+```
+
+This checks reference images, upside-down images, mild blur, and reduced resolution,
+plus black/white/noise negatives. It saves `data/ygo-check/report.json` and exits
+nonzero on a mismatch or accepted negative. These synthetic checks reuse catalog
+images and are **not independent gameplay accuracy**. The first query includes
+model initialization/download time.
+
+For a local gameplay recording, run the same detection and perspective-crop code
+used by the GUI, without requiring Tk or a camera:
+
+```sh
+python verify_ygo.py --video path/to/gameplay.mp4 --model data/best.pt --backbone dinov2 --every-seconds 2 --max-frames 30 --output-dir data/video-check
+```
+
+The output contains annotated sampled frames, individual card crops, predictions,
+banlist status, and stage timings in `report.json`. Omit `--model` for the contour
+baseline. Unlabeled video does not produce accuracy or mAP; inspect the crops and
+label an independent test set before making those claims. Timings exclude video
+decoding and GUI overhead. Use a fresh output directory for each run.
+
+For real footage, add `--source-kind real --source-url URL` to record its origin
+and file SHA-256. Use `--max-width 1920` for a 1920-pixel recording to avoid the
+default 1100-pixel processing cap. Reports count accepted/rejected predictions;
+acceptance is not correctness. Review overlays are drawn on a separate image so
+overlapping card crops retain the original video pixels.
+
+Run the offline checker tests with `python -m unittest test_verify_ygo -v`.
+
 TableLens detects tabletop cards from a camera or video. Yu-Gi-Oh! mode uses DINOv2 for card identification and shows the selected format's banlist status. The legacy MTG mode uses CollectorVision.
 
 ## Yu-Gi-Oh! quickstart on Windows

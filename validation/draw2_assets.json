@@ -1,0 +1,23 @@
+{
+  "repo": "HichTala/draw2",
+  "revision": "e3baf58de77c0f98c655d64ca37b65ef2a89a386",
+  "license": "AGPL-3.0",
+  "files": {
+    "README.md": {
+      "bytes": 8928,
+      "sha256": "cb8db97696545a2f85130138b5778b8893191d97aef471c2da9bac0c1902eb15"
+    },
+    "ygo_yolo.pt": {
+      "bytes": 19996604,
+      "sha256": "037e71a818fc76c65b63d9d81addb28dae306e1b2754151385b18d3555de9cb7"
+    },
+    "onnx/card_labels_yugiscan.json": {
+      "bytes": 575524,
+      "sha256": "4f558eeef0be9f530d1f4b58eab0520af21ef845c6482105161be98db290b90b"
+    },
+    "onnx/vit_yugiscan_int8.onnx": {
+      "bytes": 97580672,
+      "sha256": "bcde9c36204d391f44d11038a5dcd7742b99f1fcbdf26583670be29010cd8bd9"
+    }
+  }
+}
