@@ -29,7 +29,7 @@ Implementation: `augmentation_policy.py`, generator `augmentation_generate.py --
 
 | Field | Value |
 | --- | --- |
-| Base commit | `09f55a8` (branch `comvision/augmentation-v1`) |
+| Base commit | `a9ba8d7` (branch `comvision/augmentation-v1`) |
 | Labels | `validation/real_video_labels.json` (22 quads / 7 frames; holdout split `cross-recording`) |
 | Holdout scope | `validation/HOLDOUT_SCOPE.md` |
 | Eval script | `evaluate_detector_holdout.py` |
@@ -134,4 +134,6 @@ python augmentation_generate.py --version v2 \
 
 | Date | Branch | Head | Note |
 | --- | --- | --- | --- |
-| 2026-12-09 | `comvision/augmentation-v1` | `f26731b` | Log created; V2 policy recorded; V0/V1 scaffolding; tests green |
+| 2026-12-09 | `comvision/augmentation-v1` | `09f55a8` | Log created; V2 policy recorded; V0/V1 scaffolding; tests green |
+| 2026-12-09 | `comvision/augmentation-v2` | `efa33d0` | Lane branch for V2 hand/overlap training runs |
+| 2026-12-09 | `comvision/augmentation-v3` | `f710ec5` | Lane branch for V3 motion-blur training runs |
