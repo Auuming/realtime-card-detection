@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 import cv2
 import numpy as np
+from app import App, UNKNOWN_CARD
 from draw2_recognition import Draw2HybridRecognizer, verify_artwork_geometry
 from field_tracking import remap_results, validate_field_region
 from vision import detect_cards
@@ -46,6 +47,22 @@ class DemoGeometryTests(unittest.TestCase):
     def test_invalid_field_region_cannot_silently_hide_cards(self):
         for region in [[0,0,2,1], [.5,0,.2,1], [0,0,1,float('nan')]]:
             with self.assertRaises(ValueError): validate_field_region(region)
+
+
+class FieldScanStatusTests(unittest.TestCase):
+    def test_completed_unknown_survives_remap_and_error_is_pending(self):
+        rng = np.random.default_rng(42)
+        frame = rng.integers(0, 256, (300, 400, 3), dtype=np.uint8)
+        boxes = [cv2.boxPoints(((x, 120), (75, 110), 0)) for x in (100, 275)]
+        recognizer = Mock()
+        recognizer.recognize.side_effect = [None, RuntimeError('camera crop error')]
+        app = SimpleNamespace(ygo_recognizer=recognizer)
+        _, _, _, outcomes, errors = App.run_field_scan(app, frame, boxes, 1)
+        self.assertEqual(outcomes, [UNKNOWN_CARD, None])
+        self.assertEqual(errors, ['camera crop error'])
+        self.assertEqual(remap_results(frame, boxes, outcomes, frame, boxes[::-1]),
+                         [None, UNKNOWN_CARD])
+        self.assertEqual(remap_results(frame, boxes, outcomes, frame, [boxes[1]]), [None])
 
 
 class HybridFixture:

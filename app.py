@@ -18,6 +18,8 @@ YGO_SETUP_MSG = (
     'Then open a webcam or video and use Auto-Scan to highlight banlist status on the field.'
 )
 
+UNKNOWN_CARD = object()
+
 BAN_PRIORITY = {'Forbidden': 0, 'Limited': 1, 'Semi-Limited': 2, 'Unlimited': 3}
 
 
@@ -190,7 +192,7 @@ class App:
 
         if self.is_ygo:
             ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(8, 2))
-            self.field_count = tk.StringVar(value='0 regions | 0 identified | 0 unknown')
+            self.field_count = tk.StringVar(value='0 regions | 0 identified | 0 pending | 0 unknown')
             ttk.Label(side, textvariable=self.field_count).pack(anchor='w')
             field_frame = ttk.Frame(side)
             field_frame.pack(fill='x', pady=(0, 8))
@@ -420,25 +422,31 @@ class App:
         results = []
         errors = []
         for pts in boxes:
-            crop = warp(frame, pts)
             try:
+                crop = warp(frame, pts)
                 hit = self.ygo_recognizer.recognize(crop)
             except Exception as exc:
                 errors.append(str(exc))
-                hit = None
-            results.append(hit)
+                results.append(None)
+            else:
+                results.append(UNKNOWN_CARD if hit is None else hit)
         return generation, frame, boxes, results, errors
 
     def refresh_field_list(self):
         if not self.is_ygo:
             return
-        identified = sum(result is not None for result in self.box_results)
-        self.field_count.set(f'{len(self.boxes)} regions | {identified} identified | {len(self.boxes)-identified} unknown')
+        unknown = sum(result is UNKNOWN_CARD for result in self.box_results)
+        identified = sum(result is not None and result is not UNKNOWN_CARD for result in self.box_results)
+        pending = len(self.boxes) - identified - unknown
+        self.field_count.set(
+            f'{len(self.boxes)} regions | {identified} identified | {pending} pending | {unknown} unknown'
+        )
         entries = []
         for idx, pts in enumerate(self.boxes):
             result = self.box_results[idx] if idx < len(self.box_results) else None
-            if result is None:
-                entries.append((3, f'Card {idx + 1}', 'Unknown / pending', idx))
+            if result is None or result is UNKNOWN_CARD:
+                status = 'Unknown' if result is UNKNOWN_CARD else 'Pending'
+                entries.append((4, f'Card {idx + 1}', status, idx))
                 continue
             fmt = self.banlist_format
             status = result.details.ban_status(fmt)
@@ -448,7 +456,7 @@ class App:
         entries.sort(key=lambda row: (row[0], row[1].lower()))
         self.field_list.delete(0, 'end')
         for _pri, name, status, _idx in entries:
-            tag = _ban_short_tag(status)
+            tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
             self.field_list.insert('end', f'{name} [{tag}]')
 
     def show_ygo_detail(self, result):
@@ -604,13 +612,16 @@ class App:
             for idx, pts in enumerate(self.boxes):
                 if self.is_ygo:
                     result = self.box_results[idx] if idx < len(self.box_results) else None
-                    if result is not None:
+                    if result is not None and result is not UNKNOWN_CARD:
                         status = result.details.ban_status(fmt)
                         color = _ban_border_bgr(status)
                         label = f'{result.name} [{_ban_short_tag(status)}]'
+                    elif result is UNKNOWN_CARD:
+                        color = (170, 170, 170)
+                        label = 'Unknown'
                     else:
                         color = (210, 100, 240)
-                        label = 'Unknown / pending'
+                        label = 'Pending'
                     cv2.polylines(frame, [pts.astype(int)], True, color, 2)
                     anchor = pts.astype(int).min(axis=0)
                     cv2.putText(
@@ -656,7 +667,7 @@ class App:
                 crop = warp(self.detection_frame, pts)
                 hit = self.box_results[idx] if idx < len(self.box_results) else None
                 if hit is not None and self.auto_scan_var.get():
-                    self.show_ygo_detail(hit)
+                    self.show_ygo_detail(None if hit is UNKNOWN_CARD else hit)
                     break
                 self.detail_pending = self.detail_pool.submit(self._ygo_recognize_crop, crop)
             elif hasattr(self.recognizer, 'identify_selection'):
