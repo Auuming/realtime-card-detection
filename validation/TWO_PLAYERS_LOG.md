@@ -109,3 +109,9 @@ Exit code `3` — script signals partial coverage (`LIMITATION` line present).
 ## Next step
 
 - Run `--gui-only` smoke on a desktop session; then optional PR from `comvision/two-players`.
+## macOS gameplay follow-up
+
+- Starting HEAD `c3c6409`. The desktop uses lane-local Python 3.13 and Tk 9.0.
+- Input `~/.t3/comvision-assets/paris-preview.mp4` is a real Paris duel excerpt supplied by the parent thread. OpenCV decoded the first frame at 1920 × 1080. Relaunched the app with this clip, Auto-Scan, and Two Players using the contour detector and gradient-art recognizer.
+- Tray height now follows its contents so captions and status tags fit. Restoring Single Field puts Field Cards back above the details text.
+- `PYTHONDONTWRITEBYTECODE=1 .lane-local/venv-modern-tk/bin/python validation/smoke_two_players_gui.py --gui-only` passed tray-caption bounds, both axes, drag/reset, matching tile details, and Single Field restore. This automated run uses synthetic detections for recognizer results. Real-footage recognition accuracy remains for visual inspection.

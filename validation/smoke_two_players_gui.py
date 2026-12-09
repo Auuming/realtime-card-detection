@@ -206,6 +206,17 @@ def run_smoke() -> list[str]:
     pump(root, app, 0.1)
     a0, b0 = tray_counts(app)
     assert a0 >= 1 and b0 >= 1, f'expected cards in both trays, got A={a0} B={b0}'
+    root.update_idletasks()
+    for inner, canvas in (
+        (app.tray_a_inner, app.tray_a_canvas),
+        (app.tray_b_inner, app.tray_b_canvas),
+    ):
+        for tile in inner.winfo_children():
+            caption = tile.winfo_children()[-1]
+            caption_bottom = caption.winfo_rooty() + caption.winfo_height()
+            canvas_bottom = canvas.winfo_rooty() + canvas.winfo_height()
+            assert caption_bottom <= canvas_bottom, 'card caption is clipped'
+    lines.append('tray_captions: both captions fit within their trays')
     lines.append(f'top_bottom_default: tray A={a0} tray B={b0}')
 
     # Drag split — reassign without rescan
@@ -260,7 +271,6 @@ def run_smoke() -> list[str]:
     lines.append('single_field_restore: FIELD CARDS visible, trays hidden')
 
     app.close()
-    root.destroy()
     lines.append('PASS: automated Two Players GUI smoke')
     return lines
 

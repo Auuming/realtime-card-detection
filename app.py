@@ -115,6 +115,7 @@ class App:
             self.recognizer = recognizer or create_recognizer(backend, defer_details=True)
 
         root.geometry('1280x850')
+        root.minsize(1024, 720)
         self.model = None
         if model:
             from ultralytics import YOLO
@@ -214,7 +215,6 @@ class App:
         body.pack(fill='both', expand=True)
         self.main_column = ttk.Frame(body)
         self.main_column.pack(side='left', fill='both', expand=True)
-        self.main_column.grid_rowconfigure(1, weight=1)
         self.main_column.grid_columnconfigure(0, weight=1)
         if self.is_ygo:
             self.tray_a_outer, self.tray_a_inner, self.tray_a_canvas = self._build_horizontal_tray(
@@ -233,7 +233,7 @@ class App:
             self.tray_a_outer = self.tray_a_inner = self.tray_a_canvas = None
             self.tray_b_outer = self.tray_b_inner = self.tray_b_canvas = None
             self.tray_a_label = self.tray_b_label = None
-        self.canvas = tk.Canvas(self.main_column, bg='#101820', highlightthickness=0)
+        self.canvas = tk.Canvas(self.main_column, bg='#101820', highlightthickness=0, height=420)
         self.canvas.grid(row=0, column=0, sticky='nsew')
         self.canvas.bind('<Button-1>', self.on_canvas_press)
         self.canvas.bind('<B1-Motion>', self.on_canvas_drag)
@@ -303,6 +303,8 @@ class App:
         self.seek_bar.bind('<ButtonRelease-1>', self.end_scrub)
         ttk.Label(self.timeline, textvariable=self.time_text).pack(side='right')
         root.protocol('WM_DELETE_WINDOW', self.close)
+        self._apply_main_column_layout()
+        root.update_idletasks()
         root.after(20, self.tick)
 
     def _set_ygo_startup_text(self):
@@ -350,7 +352,10 @@ class App:
         window_id = canvas.create_window((0, 0), window=inner, anchor='nw')
 
         def on_configure(event, c=canvas, wid=window_id):
-            c.configure(scrollregion=c.bbox('all'))
+            c.configure(
+                height=max(92, inner.winfo_reqheight()),
+                scrollregion=c.bbox('all'),
+            )
             c.itemconfigure(wid, width=max(c.winfo_width(), inner.winfo_reqwidth()))
 
         inner.bind('<Configure>', on_configure)
@@ -364,6 +369,20 @@ class App:
         if self.split_axis_var.get().startswith('Left'):
             return AXIS_LEFT_RIGHT
         return AXIS_TOP_BOTTOM
+
+    def _apply_main_column_layout(self):
+        if not self.is_ygo:
+            self.main_column.grid_rowconfigure(0, weight=1, minsize=320)
+            return
+        enabled = self.two_player_enabled()
+        if enabled:
+            self.main_column.grid_rowconfigure(0, weight=0, minsize=0)
+            self.main_column.grid_rowconfigure(1, weight=1, minsize=320)
+            self.main_column.grid_rowconfigure(2, weight=0, minsize=0)
+        else:
+            self.main_column.grid_rowconfigure(0, weight=1, minsize=320)
+            self.main_column.grid_rowconfigure(1, weight=0, minsize=0)
+            self.main_column.grid_rowconfigure(2, weight=0, minsize=0)
 
     def on_two_player_toggle(self):
         enabled = self.two_player_enabled()
@@ -382,9 +401,11 @@ class App:
                 self.tray_a_outer.grid_remove()
                 self.tray_b_outer.grid_remove()
                 self.canvas.grid(row=0, column=0, sticky='nsew')
-                self.field_header.pack(anchor='w', pady=(8, 2))
-                self.field_count_label.pack(anchor='w')
-                self.field_frame.pack(fill='x', pady=(0, 8))
+                self.field_header.pack(before=self.text, anchor='w', pady=(8, 2))
+                self.field_count_label.pack(before=self.text, anchor='w')
+                self.field_frame.pack(before=self.text, fill='x', pady=(0, 8))
+        self._apply_main_column_layout()
+        self.main_column.update_idletasks()
         self._update_tray_axis_labels()
         self.refresh_field_list()
 
@@ -1104,6 +1125,7 @@ if __name__ == '__main__':
     if args.game == 'ygo' and args.two_players:
         scanner.two_player_var.set(True)
         scanner.on_two_player_toggle()
+        root.update_idletasks()
     if args.video:
         scanner.start(args.video, True)
     root.mainloop()
