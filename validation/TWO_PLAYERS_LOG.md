@@ -52,6 +52,60 @@ Full app stack (`opencv-python`, YGO index, `verify_app.py`, live webcam) was **
 - Tray thumbnails rebuild each refresh (simple, may flicker on very fast motion).
 - Two Players is Yu-Gi-Oh! only (MTG unchanged).
 
+## GUI smoke (2026-12-09)
+
+**Inputs**
+
+| Item | Location |
+|------|----------|
+| Demo asset zip (verified) | `/Users/kaiartty/.t3/comvision-assets/tablelens-demo-data.zip` SHA256 `84decdadb8472963136700367fd4a61e0367f8d21cae2652b1309b563ee12128` |
+| Extract target (gitignored) | `data/` under worktree (`data/ygo-demo`, `data/draw2`, …) |
+| UI fixture (gitignored) | `.lane-local/two_player_smoke.avi` — synthetic MJPG, 2 contour-detectable cards (no broadcast clip) |
+| Smoke driver | `validation/smoke_two_players_gui.py` |
+
+**Commands**
+
+```bash
+cd /Users/kaiartty/.t3/worktrees/realtime-card-detection/comvision-two-players-de3c8e990a54d08d
+unzip -qo /Users/kaiartty/.t3/comvision-assets/tablelens-demo-data.zip -d .
+/usr/bin/python3 -m venv .venv-tk   # Tk-enabled CPython 3.9
+.venv-tk/bin/pip install numpy opencv-python-headless pillow requests
+.venv/bin/pip install numpy opencv-python-headless pillow requests   # headless path
+
+.venv/bin/python validation/smoke_two_players_gui.py --headless-only
+.venv-tk/bin/python validation/smoke_two_players_gui.py   # auto: GUI if desktop, else headless fallback
+```
+
+**Headless results (ran in T3 agent shell)**
+
+```
+fixture: .lane-local/two_player_smoke.avi (190670 bytes)
+headless_detection: 2 regions on fixture
+headless_top_bottom: split 0.5 -> A=1 B=1; 0.12 -> A=0 B=2
+headless_left_right: split 0.5 -> A=1 B=1; 0.12 -> A=0 B=2
+headless_recognizer: mock names resolved for two warped crops
+```
+
+Exit code `3` — script signals partial coverage (`LIMITATION` line present).
+
+**Full Tk GUI checks — not completed in agent shell**
+
+| Check | Status |
+|-------|--------|
+| Both split axes in live UI | Not run (no GUI) — partition logic covered headlessly for both axes |
+| Drag split + Reset | Not run (no GUI) — tray reassignment via `split_ratio` headlessly |
+| Tray tile → Card Details | Not run (no GUI) — mock recognizer + `select_card_by_index` path only in `--gui-only` |
+| Two Players ↔ Single Field visibility | Not run (no GUI) |
+| Prerecorded video in app | Not run — used local fixture only (per brief) |
+| Webcam | Skipped (per brief) |
+
+**Concrete environment limitations**
+
+1. **Homebrew Python 3.15** (`.venv`): `_tkinter` missing — cannot import `app.py` / Tk at all.
+2. **CPython 3.9 + Tk** (`.venv-tk`): `Tk()` blocks without an interactive macOS GUI session (8–25s probe timeouts in agent shell); full `run_smoke()` never completed here.
+3. Operator should run on a logged-in desktop:  
+   `.venv-tk/bin/python validation/smoke_two_players_gui.py --gui-only`
+
 ## Next step
 
-- Run `verify_app.py` / labeled demo video with full deps; optional PR from `comvision/two-players`.
+- Run `--gui-only` smoke on a desktop session; then optional PR from `comvision/two-players`.
