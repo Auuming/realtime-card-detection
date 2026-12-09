@@ -90,6 +90,60 @@ python evaluate_detector_holdout.py \
 
 **Limitation:** V0 numeric holdout TP/FP/FN **not fabricated**. Needs `best.pt` + labeled clips for TableLens baseline; DRAW2 eval is a distinct demo track.
 
+### V0 local pilot checkpoint (YOLO11n — **not** legacy `best.pt`)
+
+Trained a **lane-local pilot** from the **baseline** `train.py generate` path (not `augmentation_generate.py`) to prove we can produce a loadable detector without touching `data/best.pt`. This is **YOLO11n** (`yolo11n.pt` init), **not** shipped **YOLO26n** `best.pt` — do not claim equivalence.
+
+| Field | Value |
+| --- | --- |
+| Card catalog | `data/ygo-demo/images` (**1689** identities) |
+| Generator | `train.py generate` (80/20 identity holdout for train vs val pools) |
+| Smoke data | `data/artifacts/v0-pilot/synthetic-smoke` — 40 train / 10 val, `seed=42` |
+| Pilot data | `data/artifacts/v0-pilot/synthetic-pilot` — 400 train / 80 val, `seed=42` |
+| Base weights | `yolo11n.pt` (Ultralytics download) |
+| Device | `mps` (Apple Silicon) |
+| Train seed | `42` |
+| Smoke train | 3 epochs → `data/artifacts/v0-pilot/checkpoints/smoke-yolo11n-best.pt` |
+| Pilot train | 20 epochs (bounded; lock file says 60 for full runs) → **`data/artifacts/v0-pilot/checkpoints/pilot-yolo11n-best.pt`** |
+| Checkpoint SHA-256 | `21a6292a70bb711b7a0d33c5a9d255853ca690b3a101d9af39c0f19a21b52893` |
+
+**Commands:**
+
+```sh
+python train.py generate --output data/artifacts/v0-pilot/synthetic-smoke \
+  --count 40 --ygo-dir data/ygo-demo --seed 42
+
+python train.py train --data data/artifacts/v0-pilot/synthetic-smoke/dataset.yaml \
+  --epochs 3 --batch 4 --imgsz 640 --device mps \
+  --project data/artifacts/v0-pilot/runs --name smoke --seed 42
+
+python train.py generate --output data/artifacts/v0-pilot/synthetic-pilot \
+  --count 400 --ygo-dir data/ygo-demo --seed 42
+
+python train.py train --data data/artifacts/v0-pilot/synthetic-pilot/dataset.yaml \
+  --epochs 20 --batch 4 --imgsz 640 --device mps \
+  --project data/artifacts/v0-pilot/runs --name pilot-yolo11n --seed 42
+
+python evaluate_yolo_labels.py --model data/artifacts/v0-pilot/checkpoints/pilot-yolo11n-best.pt \
+  --dataset data/artifacts/v0-pilot/synthetic-pilot --split val --conf 0.25 \
+  --output data/artifacts/v0-pilot/metrics-pilot-val.json
+```
+
+**Verification fixture:** synthetic **val** split uses **held-out card identities** (generator design). Not real duel footage.
+
+| Metric | Smoke val (10 img) | Pilot val (80 img) | Ultralytics val (pilot) |
+| --- | --- | --- | --- |
+| Box P/R @ IoU≥0.5, conf=0.25 | 0.879 / 1.0 | **1.0 / 1.0** (274 TP, 0 FP, 0 FN) | mAP50≈1.0, mAP50-95≈1.0 (in-distribution synthetic) |
+| `vision.detect_cards` | 6/6 on `000001.jpg` | loads OK | class name `card` |
+
+**Generator / tooling notes (V0 correctness):**
+
+- Lane V0 policy maps to **`train.py generate`** (grid non-overlap, axis-aligned YOLO labels, optional `--backgrounds`). **`augmentation_generate.py` is V1+**, not V0.
+- Fixed CLI gaps: `--seed` on generate; `--project` / `--name` / `--seed` on train; `project` path **`.resolve()`** so runs stay in this worktree (first smoke run briefly wrote under another repo when project was relative).
+- Real-footage holdout still blocked (no MP4s). Pilot metrics are **optimistic** (synthetic val); real-gameplay eval still required.
+
+**V1 paired run:** **Practical** on same machine — `augmentation_generate.py --ygo-dir data/ygo-demo` smoke already green; next step is full-count V1 synth + retrain with frozen lock params and compare pilot val **plus** real holdout when clips exist.
+
 ---
 
 ## V1 — localized sleeve glare + real backgrounds + negatives
