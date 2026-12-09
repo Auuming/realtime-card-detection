@@ -12,6 +12,14 @@ from catalog import ROOT
 from vision import detect_cards, warp
 from field_tracking import remap_results, validate_field_region
 from recognition import create_recognizer
+from two_player import (
+    AXIS_LEFT_RIGHT,
+    AXIS_TOP_BOTTOM,
+    near_split_line,
+    partition_indices,
+    split_line_canvas_segment,
+    split_ratio_from_canvas_drag,
+)
 
 YGO_SETUP_MSG = (
     'Run ygo_catalog.py & ygo_recognition.py --build-index first.\n\n'
@@ -144,6 +152,11 @@ class App:
         self.video_frame = -1
         self.video_ended = False
         self.scrubbing = False
+        self.split_ratio = 0.5
+        self.split_dragging = False
+        self.tray_tile_photos = []
+        self.scale = 1.0
+        self.offset = (0, 0)
 
         bar = ttk.Frame(root, padding=10)
         bar.pack(fill='x')
@@ -172,12 +185,59 @@ class App:
             )
             fmt.pack(side='left', padx=4)
             fmt.bind('<<ComboboxSelected>>', self.on_format_change)
+            self.two_player_var = tk.BooleanVar(value=False)
+            ttk.Checkbutton(
+                bar,
+                text='Two Players',
+                variable=self.two_player_var,
+                command=self.on_two_player_toggle,
+            ).pack(side='left', padx=(12, 4))
+            self.split_axis_var = tk.StringVar(value='Top / Bottom')
+            self.split_axis_combo = ttk.Combobox(
+                bar,
+                textvariable=self.split_axis_var,
+                values=['Top / Bottom', 'Left / Right'],
+                state='disabled',
+                width=14,
+            )
+            self.split_axis_combo.pack(side='left', padx=4)
+            self.split_axis_combo.bind('<<ComboboxSelected>>', self.on_split_axis_change)
+            self.reset_split_button = ttk.Button(
+                bar,
+                text='Reset split',
+                command=self.reset_split,
+                state='disabled',
+            )
+            self.reset_split_button.pack(side='left', padx=4)
 
         body = ttk.Frame(root)
         body.pack(fill='both', expand=True)
-        self.canvas = tk.Canvas(body, bg='#101820', highlightthickness=0)
-        self.canvas.pack(side='left', fill='both', expand=True)
-        self.canvas.bind('<Button-1>', self.click)
+        self.main_column = ttk.Frame(body)
+        self.main_column.pack(side='left', fill='both', expand=True)
+        self.main_column.grid_rowconfigure(1, weight=1)
+        self.main_column.grid_columnconfigure(0, weight=1)
+        if self.is_ygo:
+            self.tray_a_outer, self.tray_a_inner, self.tray_a_canvas = self._build_horizontal_tray(
+                self.main_column,
+                'Player A — top / left',
+            )
+            self.tray_b_outer, self.tray_b_inner, self.tray_b_canvas = self._build_horizontal_tray(
+                self.main_column,
+                'Player B — bottom / right',
+            )
+            self.tray_a_outer.grid_remove()
+            self.tray_b_outer.grid_remove()
+            self.tray_a_label = self.tray_a_outer.winfo_children()[0]
+            self.tray_b_label = self.tray_b_outer.winfo_children()[0]
+        else:
+            self.tray_a_outer = self.tray_a_inner = self.tray_a_canvas = None
+            self.tray_b_outer = self.tray_b_inner = self.tray_b_canvas = None
+            self.tray_a_label = self.tray_b_label = None
+        self.canvas = tk.Canvas(self.main_column, bg='#101820', highlightthickness=0)
+        self.canvas.grid(row=0, column=0, sticky='nsew')
+        self.canvas.bind('<Button-1>', self.on_canvas_press)
+        self.canvas.bind('<B1-Motion>', self.on_canvas_drag)
+        self.canvas.bind('<ButtonRelease-1>', self.on_canvas_release)
         side = ttk.Frame(body, width=310, padding=15)
         side.pack(side='right', fill='y')
         side.pack_propagate(False)
@@ -190,17 +250,27 @@ class App:
         self.retry_button.pack(pady=4)
         self.retry_button.state(['disabled'])
 
+        self.field_header = None
+        self.field_count_label = None
+        self.field_frame = None
         if self.is_ygo:
-            ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold')).pack(anchor='w', pady=(8, 2))
+            self.field_header = ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold'))
+            self.field_header.pack(anchor='w', pady=(8, 2))
             self.field_count = tk.StringVar(value='0 regions | 0 identified | 0 pending | 0 unknown')
-            ttk.Label(side, textvariable=self.field_count).pack(anchor='w')
-            field_frame = ttk.Frame(side)
-            field_frame.pack(fill='x', pady=(0, 8))
-            self.field_list = tk.Listbox(field_frame, height=6, font=('Segoe UI', 9))
-            field_scroll = ttk.Scrollbar(field_frame, orient='vertical', command=self.field_list.yview)
+            self.field_count_label = ttk.Label(side, textvariable=self.field_count)
+            self.field_count_label.pack(anchor='w')
+            self.field_frame = ttk.Frame(side)
+            self.field_frame.pack(fill='x', pady=(0, 8))
+            self.field_list = tk.Listbox(self.field_frame, height=6, font=('Segoe UI', 9))
+            field_scroll = ttk.Scrollbar(self.field_frame, orient='vertical', command=self.field_list.yview)
             self.field_list.configure(yscrollcommand=field_scroll.set)
             self.field_list.pack(side='left', fill='x', expand=True)
             field_scroll.pack(side='right', fill='y')
+            self.field_list.bind('<<ListboxSelect>>', self.on_field_list_select)
+            self.field_list_indices = []
+        else:
+            self.field_list = None
+            self.field_count = None
 
         self.text = tk.Text(side, wrap='word', font=('Segoe UI', 11), height=20, relief='flat')
         self.text.pack(fill='both', expand=True)
@@ -264,6 +334,180 @@ class App:
         self.refresh_field_list()
         if self.ygo_selected is not None:
             self.show_ygo_detail(self.ygo_selected)
+
+    @staticmethod
+    def _build_horizontal_tray(parent, title):
+        outer = ttk.Frame(parent)
+        ttk.Label(outer, text=title, font=('Segoe UI', 10, 'bold')).pack(anchor='w', padx=4, pady=(4, 0))
+        row = ttk.Frame(outer)
+        row.pack(fill='x', padx=4, pady=(0, 4))
+        canvas = tk.Canvas(row, height=92, bg='#1a2430', highlightthickness=0)
+        scroll = ttk.Scrollbar(row, orient='horizontal', command=canvas.xview)
+        canvas.configure(xscrollcommand=scroll.set)
+        canvas.pack(side='top', fill='x', expand=True)
+        scroll.pack(side='bottom', fill='x')
+        inner = ttk.Frame(canvas)
+        window_id = canvas.create_window((0, 0), window=inner, anchor='nw')
+
+        def on_configure(event, c=canvas, wid=window_id):
+            c.configure(scrollregion=c.bbox('all'))
+            c.itemconfigure(wid, width=max(c.winfo_width(), inner.winfo_reqwidth()))
+
+        inner.bind('<Configure>', on_configure)
+        canvas.bind('<Configure>', on_configure)
+        return outer, inner, canvas
+
+    def two_player_enabled(self):
+        return self.is_ygo and getattr(self, 'two_player_var', None) and self.two_player_var.get()
+
+    def split_axis(self):
+        if self.split_axis_var.get().startswith('Left'):
+            return AXIS_LEFT_RIGHT
+        return AXIS_TOP_BOTTOM
+
+    def on_two_player_toggle(self):
+        enabled = self.two_player_enabled()
+        state = 'readonly' if enabled else 'disabled'
+        self.split_axis_combo.configure(state=state)
+        self.reset_split_button.configure(state='normal' if enabled else 'disabled')
+        if self.field_header is not None:
+            if enabled:
+                self.field_header.pack_forget()
+                self.field_count_label.pack_forget()
+                self.field_frame.pack_forget()
+                self.canvas.grid(row=1, column=0, sticky='nsew')
+                self.tray_a_outer.grid(row=0, column=0, sticky='ew')
+                self.tray_b_outer.grid(row=2, column=0, sticky='ew')
+            else:
+                self.tray_a_outer.grid_remove()
+                self.tray_b_outer.grid_remove()
+                self.canvas.grid(row=0, column=0, sticky='nsew')
+                self.field_header.pack(anchor='w', pady=(8, 2))
+                self.field_count_label.pack(anchor='w')
+                self.field_frame.pack(fill='x', pady=(0, 8))
+        self._update_tray_axis_labels()
+        self.refresh_field_list()
+
+    def on_split_axis_change(self, _event=None):
+        self._update_tray_axis_labels()
+        self.refresh_player_trays()
+
+    def _update_tray_axis_labels(self):
+        if not self.is_ygo or self.tray_a_label is None:
+            return
+        if self.split_axis() == AXIS_LEFT_RIGHT:
+            self.tray_a_label.configure(text='Player A — top / left (field split: left ↔ right)')
+            self.tray_b_label.configure(text='Player B — bottom / right (field split: left ↔ right)')
+        else:
+            self.tray_a_label.configure(text='Player A — top / left (field split: top ↔ bottom)')
+            self.tray_b_label.configure(text='Player B — bottom / right (field split: top ↔ bottom)')
+
+    def reset_split(self):
+        self.split_ratio = 0.5
+        self.refresh_player_trays()
+
+    def on_field_list_select(self, _event=None):
+        if self.two_player_enabled():
+            return
+        selection = self.field_list.curselection()
+        if not selection:
+            return
+        row = selection[0]
+        if row < len(getattr(self, 'field_list_indices', [])):
+            self.select_card_by_index(self.field_list_indices[row])
+
+    def _card_tile_label(self, idx):
+        result = self.box_results[idx] if idx < len(self.box_results) else None
+        if result is None:
+            return f'Card {idx + 1}', 'Pending'
+        if result is UNKNOWN_CARD:
+            return f'Card {idx + 1}', 'Unknown'
+        fmt = self.banlist_format
+        status = result.details.ban_status(fmt)
+        name = result.name or f'id {result.card_id}'
+        return name, status
+
+    def refresh_player_trays(self):
+        if not self.two_player_enabled() or self.tray_a_inner is None:
+            return
+        for inner in (self.tray_a_inner, self.tray_b_inner):
+            for child in inner.winfo_children():
+                child.destroy()
+        self.tray_tile_photos = []
+        if self.detection_frame is None:
+            return
+        height, width = self.detection_frame.shape[:2]
+        player_a, player_b = partition_indices(
+            self.boxes,
+            (height, width),
+            self.split_axis(),
+            self.split_ratio,
+        )
+        for inner, indices in ((self.tray_a_inner, player_a), (self.tray_b_inner, player_b)):
+            for idx in indices:
+                pts = self.boxes[idx]
+                name, status = self._card_tile_label(idx)
+                tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
+                tile = ttk.Frame(inner, padding=2)
+                tile.pack(side='left', padx=2, pady=2)
+                thumb_label = ttk.Label(tile)
+                thumb_label.pack()
+                try:
+                    crop = warp(self.detection_frame, pts)
+                    preview = Image.fromarray(cv2.cvtColor(crop, cv2.COLOR_BGR2RGB))
+                    preview.thumbnail((56, 78))
+                    photo = ImageTk.PhotoImage(preview)
+                    self.tray_tile_photos.append(photo)
+                    thumb_label.configure(image=photo)
+                except (cv2.error, ValueError):
+                    pass
+                caption = f'{name[:22]}\n[{tag}]' if len(name) > 22 else f'{name}\n[{tag}]'
+                text_label = ttk.Label(tile, text=caption, font=('Segoe UI', 8), justify='center')
+                text_label.pack()
+                for widget in (tile, thumb_label, text_label):
+                    widget.bind(
+                        '<Button-1>',
+                        lambda _e, card_index=idx: self.select_card_by_index(card_index),
+                    )
+
+    def on_canvas_press(self, event):
+        if self.two_player_enabled() and self.detection_frame is not None:
+            frame = self.detection_frame
+            height, width = frame.shape[:2]
+            cw, ch = max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height())
+            if near_split_line(
+                event.x,
+                event.y,
+                width,
+                height,
+                cw,
+                ch,
+                self.split_axis(),
+                self.split_ratio,
+            ):
+                self.split_dragging = True
+                return
+        self.click(event)
+
+    def on_canvas_drag(self, event):
+        if not self.split_dragging or not self.two_player_enabled() or self.detection_frame is None:
+            return
+        frame = self.detection_frame
+        height, width = frame.shape[:2]
+        self.split_ratio = split_ratio_from_canvas_drag(
+            event.x,
+            event.y,
+            width,
+            height,
+            self.scale,
+            self.offset[0],
+            self.offset[1],
+            self.split_axis(),
+        )
+        self.refresh_player_trays()
+
+    def on_canvas_release(self, _event):
+        self.split_dragging = False
 
     def ygo_ready(self):
         return self.ygo_recognizer is not None and self.ygo_recognizer.is_ready()
@@ -455,9 +699,13 @@ class App:
             entries.append((pri, name, status, idx))
         entries.sort(key=lambda row: (row[0], row[1].lower()))
         self.field_list.delete(0, 'end')
-        for _pri, name, status, _idx in entries:
+        self.field_list_indices = []
+        for _pri, name, status, idx in entries:
             tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
             self.field_list.insert('end', f'{name} [{tag}]')
+            self.field_list_indices.append(idx)
+        if self.two_player_enabled():
+            self.refresh_player_trays()
 
     def show_ygo_detail(self, result):
         if result is None:
@@ -644,6 +892,17 @@ class App:
             self.photo = ImageTk.PhotoImage(im)
             self.canvas.delete('all')
             self.canvas.create_image(*self.offset, image=self.photo, anchor='nw')
+            if self.two_player_enabled() and self.detection_frame is not None:
+                fh, fw = self.detection_frame.shape[:2]
+                segment, _ = split_line_canvas_segment(
+                    fw,
+                    fh,
+                    w,
+                    h,
+                    self.split_axis(),
+                    self.split_ratio,
+                )
+                self.canvas.create_line(*segment, fill='#53d6ff', width=2, tags='split_line')
         self.root.after(20, self.tick)
 
     def click(self, event):
@@ -653,32 +912,38 @@ class App:
         for idx, pts in enumerate(self.boxes):
             if cv2.pointPolygonTest(pts.astype(np.float32), point, False) < 0:
                 continue
-            self.clear_selection()
-            preview = Image.fromarray(cv2.cvtColor(warp(self.detection_frame, pts), cv2.COLOR_BGR2RGB))
-            preview.thumbnail((260, 350))
-            self.preview_photo = ImageTk.PhotoImage(preview)
-            self.image_label.configure(image=self.preview_photo)
-            self.image_status.set('Selected video crop • identifying…')
-            self.set_text('Identifying selected card…\n\nVideo and card borders continue updating.')
-            if self.is_ygo:
-                if not self.ygo_ready():
-                    self.set_text(YGO_SETUP_MSG)
-                    break
-                crop = warp(self.detection_frame, pts)
-                hit = self.box_results[idx] if idx < len(self.box_results) else None
-                if hit is not None and self.auto_scan_var.get():
-                    self.show_ygo_detail(None if hit is UNKNOWN_CARD else hit)
-                    break
-                self.detail_pending = self.detail_pool.submit(self._ygo_recognize_crop, crop)
-            elif hasattr(self.recognizer, 'identify_selection'):
-                self.detail_pending = self.detail_pool.submit(
-                    self.recognizer.identify_selection,
-                    self.detection_frame.copy(),
-                    pts.copy(),
-                )
-            else:
-                self.detail_pending = self.detail_pool.submit(self.recognizer.identify, warp(self.detection_frame, pts))
+            self.select_card_by_index(idx)
             break
+
+    def select_card_by_index(self, idx):
+        if self.detection_frame is None or idx < 0 or idx >= len(self.boxes):
+            return
+        pts = self.boxes[idx]
+        self.clear_selection()
+        preview = Image.fromarray(cv2.cvtColor(warp(self.detection_frame, pts), cv2.COLOR_BGR2RGB))
+        preview.thumbnail((260, 350))
+        self.preview_photo = ImageTk.PhotoImage(preview)
+        self.image_label.configure(image=self.preview_photo)
+        self.image_status.set('Selected video crop • identifying…')
+        self.set_text('Identifying selected card…\n\nVideo and card borders continue updating.')
+        if self.is_ygo:
+            if not self.ygo_ready():
+                self.set_text(YGO_SETUP_MSG)
+                return
+            crop = warp(self.detection_frame, pts)
+            hit = self.box_results[idx] if idx < len(self.box_results) else None
+            if hit is not None and self.auto_scan_var.get():
+                self.show_ygo_detail(None if hit is UNKNOWN_CARD else hit)
+                return
+            self.detail_pending = self.detail_pool.submit(self._ygo_recognize_crop, crop)
+        elif hasattr(self.recognizer, 'identify_selection'):
+            self.detail_pending = self.detail_pool.submit(
+                self.recognizer.identify_selection,
+                self.detection_frame.copy(),
+                pts.copy(),
+            )
+        else:
+            self.detail_pending = self.detail_pool.submit(self.recognizer.identify, warp(self.detection_frame, pts))
 
     def _ygo_recognize_crop(self, crop_bgr):
         if not self.ygo_ready():
@@ -797,6 +1062,7 @@ if __name__ == '__main__':
     p.add_argument('--ygo-min-margin', type=float, default=0)
     p.add_argument('--max-frame-width', type=int, default=1100)
     p.add_argument('--auto-scan', action='store_true', help='Enable Auto-Scan on startup (Yu-Gi-Oh! mode)')
+    p.add_argument('--two-players', action='store_true', help='Enable Two Players layout on startup (Yu-Gi-Oh! mode)')
     p.add_argument('--recognizer', choices=['collectorvision', 'orb'], default='collectorvision')
     args = p.parse_args()
     root = tk.Tk()
@@ -835,6 +1101,9 @@ if __name__ == '__main__':
         messagebox.showerror('Scanner setup', str(exc) + '\n\n' + hint)
         root.destroy()
         raise
+    if args.game == 'ygo' and args.two_players:
+        scanner.two_player_var.set(True)
+        scanner.on_two_player_toggle()
     if args.video:
         scanner.start(args.video, True)
     root.mainloop()
