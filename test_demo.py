@@ -50,14 +50,57 @@ class DemoGeometryTests(unittest.TestCase):
 
 
 class FieldScanStatusTests(unittest.TestCase):
+    def _scan_app(self, recognizer):
+        app = SimpleNamespace(ygo_recognizer=recognizer)
+        app.recognize_field_crop = lambda crop: App.recognize_field_crop(app, crop)
+        return app
+
+    def _card(self, card_id=1, score=0.9):
+        details = parse_card({'id': card_id, 'name': f'Card {card_id}', 'type': 'Monster'})
+        return YgoRecognitionResult(card_id, details.name, score, details, 'dinov2')
+
+    def test_accepted_candidate_is_not_low_confidence(self):
+        frame = np.zeros((300, 400, 3), dtype=np.uint8)
+        boxes = [cv2.boxPoints(((100, 120), (75, 110), 0))]
+        first, second = self._card(1, 0.9), self._card(2, 0.5)
+        recognizer = Mock()
+        recognizer.rank_candidates.return_value = [first, second]
+        recognizer.accept_candidates.return_value = first
+        _, _, _, outcomes, errors = App.run_field_scan(self._scan_app(recognizer), frame, boxes, 1)
+        self.assertEqual(errors, [])
+        self.assertFalse(outcomes[0].low_confidence)
+
+    def test_rejected_named_candidate_is_tentative_low_confidence(self):
+        frame = np.zeros((300, 400, 3), dtype=np.uint8)
+        boxes = [cv2.boxPoints(((100, 120), (75, 110), 0))]
+        first, second = self._card(3, 0.4), self._card(4, 0.39)
+        recognizer = Mock()
+        recognizer.rank_candidates.return_value = [first, second]
+        recognizer.accept_candidates.return_value = None
+        _, _, _, outcomes, errors = App.run_field_scan(self._scan_app(recognizer), frame, boxes, 1)
+        self.assertEqual(errors, [])
+        self.assertTrue(outcomes[0].low_confidence)
+        self.assertEqual(outcomes[0].card_id, 3)
+        recognizer.rank_candidates.assert_called_once()
+        self.assertEqual(recognizer.rank_candidates.call_args.args[1], 2)
+
+    def test_empty_guarded_rank_stays_unknown(self):
+        frame = np.zeros((300, 400, 3), dtype=np.uint8)
+        boxes = [cv2.boxPoints(((100, 120), (75, 110), 0))]
+        recognizer = Mock()
+        recognizer.rank_candidates.return_value = []
+        _, _, _, outcomes, errors = App.run_field_scan(self._scan_app(recognizer), frame, boxes, 1)
+        self.assertEqual(outcomes, [UNKNOWN_CARD])
+        self.assertEqual(errors, [])
+        recognizer.accept_candidates.assert_not_called()
+
     def test_completed_unknown_survives_remap_and_error_is_pending(self):
         rng = np.random.default_rng(42)
         frame = rng.integers(0, 256, (300, 400, 3), dtype=np.uint8)
         boxes = [cv2.boxPoints(((x, 120), (75, 110), 0)) for x in (100, 275)]
         recognizer = Mock()
-        recognizer.recognize.side_effect = [None, RuntimeError('camera crop error')]
-        app = SimpleNamespace(ygo_recognizer=recognizer)
-        _, _, _, outcomes, errors = App.run_field_scan(app, frame, boxes, 1)
+        recognizer.rank_candidates.side_effect = [[], RuntimeError('camera crop error')]
+        _, _, _, outcomes, errors = App.run_field_scan(self._scan_app(recognizer), frame, boxes, 1)
         self.assertEqual(outcomes, [UNKNOWN_CARD, None])
         self.assertEqual(errors, ['camera crop error'])
         self.assertEqual(remap_results(frame, boxes, outcomes, frame, boxes[::-1]),
