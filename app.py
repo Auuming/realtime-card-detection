@@ -1,5 +1,6 @@
 """TableLens desktop scanner. All camera/video processing stays local."""
 import argparse
+from dataclasses import replace
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import time
@@ -39,6 +40,17 @@ def _ban_border_bgr(status):
     if status == 'Unlimited':
         return (0, 200, 0)
     return (210, 100, 240)
+
+
+LOW_CONFIDENCE_TAG = 'LOW'
+
+
+def _result_low_confidence(result):
+    return getattr(result, 'low_confidence', False)
+
+
+def _result_accepted(result):
+    return result is not None and result is not UNKNOWN_CARD and not _result_low_confidence(result)
 
 
 def _ban_short_tag(status):
@@ -256,7 +268,9 @@ class App:
         if self.is_ygo:
             self.field_header = ttk.Label(side, text='FIELD CARDS', font=('Segoe UI', 12, 'bold'))
             self.field_header.pack(anchor='w', pady=(8, 2))
-            self.field_count = tk.StringVar(value='0 regions | 0 identified | 0 pending | 0 unknown')
+            self.field_count = tk.StringVar(
+                value='0 regions | 0 identified | 0 low confidence | 0 pending | 0 unknown',
+            )
             self.field_count_label = ttk.Label(side, textvariable=self.field_count)
             self.field_count_label.pack(anchor='w')
             self.field_frame = ttk.Frame(side)
@@ -448,6 +462,9 @@ class App:
             return f'Card {idx + 1}', 'Pending'
         if result is UNKNOWN_CARD:
             return f'Card {idx + 1}', 'Unknown'
+        if _result_low_confidence(result):
+            name = result.name or f'id {result.card_id}'
+            return name, 'Low confidence'
         fmt = self.banlist_format
         status = result.details.ban_status(fmt)
         name = result.name or f'id {result.card_id}'
@@ -494,7 +511,11 @@ class App:
                         thumb_label.photo = None
                     thumb_label.configure(image=thumb_label.photo or '')
                 name, status = self._card_tile_label(idx)
-                tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
+                tag = (
+                    status.upper()
+                    if status in ('Pending', 'Unknown', 'Low confidence')
+                    else _ban_short_tag(status)
+                )
                 caption = f'{name[:22]}\n[{tag}]'
                 if text_label.cget('text') != caption:
                     text_label.configure(text=caption)
@@ -680,6 +701,16 @@ class App:
             points = [p for p in points if x1*w <= p.mean(axis=0)[0] <= x2*w and y1*h <= p.mean(axis=0)[1] <= y2*h]
         return generation, points, frame, (time.perf_counter() - started) * 1000
 
+    def recognize_field_crop(self, crop_bgr):
+        """GUI path: rank top-2, apply accept_candidates, else tentative or Unknown."""
+        candidates = self.ygo_recognizer.rank_candidates(crop_bgr, 2)
+        if not candidates:
+            return UNKNOWN_CARD
+        accepted = self.ygo_recognizer.accept_candidates(candidates)
+        if accepted is not None:
+            return accepted
+        return replace(candidates[0], low_confidence=True)
+
     def submit_field_scan(self):
         if not self.is_ygo or not self.ygo_ready() or self.scan_pending is not None:
             return
@@ -697,22 +728,24 @@ class App:
         for pts in boxes:
             try:
                 crop = warp(frame, pts)
-                hit = self.ygo_recognizer.recognize(crop)
+                hit = self.recognize_field_crop(crop)
             except Exception as exc:
                 errors.append(str(exc))
                 results.append(None)
             else:
-                results.append(UNKNOWN_CARD if hit is None else hit)
+                results.append(hit)
         return generation, frame, boxes, results, errors
 
     def refresh_field_list(self):
         if not self.is_ygo:
             return
         unknown = sum(result is UNKNOWN_CARD for result in self.box_results)
-        identified = sum(result is not None and result is not UNKNOWN_CARD for result in self.box_results)
-        pending = len(self.boxes) - identified - unknown
+        low_confidence = sum(_result_low_confidence(result) for result in self.box_results)
+        identified = sum(_result_accepted(result) for result in self.box_results)
+        pending = len(self.boxes) - identified - low_confidence - unknown
         self.field_count.set(
-            f'{len(self.boxes)} regions | {identified} identified | {pending} pending | {unknown} unknown'
+            f'{len(self.boxes)} regions | {identified} identified | {low_confidence} low confidence | '
+            f'{pending} pending | {unknown} unknown'
         )
         entries = []
         for idx, pts in enumerate(self.boxes):
@@ -720,6 +753,10 @@ class App:
             if result is None or result is UNKNOWN_CARD:
                 status = 'Unknown' if result is UNKNOWN_CARD else 'Pending'
                 entries.append((4, f'Card {idx + 1}', status, idx))
+                continue
+            if _result_low_confidence(result):
+                name = result.name or f'id {result.card_id}'
+                entries.append((5, name, 'Low confidence', idx))
                 continue
             fmt = self.banlist_format
             status = result.details.ban_status(fmt)
@@ -730,7 +767,11 @@ class App:
         self.field_list.delete(0, 'end')
         self.field_list_indices = []
         for _pri, name, status, idx in entries:
-            tag = status.upper() if status in ('Pending', 'Unknown') else _ban_short_tag(status)
+            tag = (
+                status.upper()
+                if status in ('Pending', 'Unknown', 'Low confidence')
+                else _ban_short_tag(status)
+            )
             self.field_list.insert('end', f'{name} [{tag}]')
             self.field_list_indices.append(idx)
         if self.two_player_enabled():
@@ -744,9 +785,6 @@ class App:
             self.set_text('Unknown card — no verified reference match.')
             return
         self.ygo_selected = result
-        fmt = self.banlist_format
-        status = result.details.ban_status(fmt)
-        tag = _ban_short_tag(status)
         d = result.details
         score_line = f'Match score: {result.score:.3f} (not accuracy)'
         type_line = d.card_type or '—'
@@ -754,7 +792,12 @@ class App:
         defense = d.defense if d.defense is not None else '—'
         level = d.level if d.level is not None else '—'
         desc = d.desc or '(no effect text)'
-        badge = f'Banlist ({fmt.upper()}): {status}'
+        if _result_low_confidence(result):
+            badge = 'Low confidence — below acceptance threshold (tentative name only)'
+        else:
+            fmt = self.banlist_format
+            status = result.details.ban_status(fmt)
+            badge = f'Banlist ({fmt.upper()}): {status}'
         self.set_text(
             f'{result.name}\n\n{badge}\n{score_line}\n\n'
             f'Type: {type_line}\nATK: {atk}  DEF: {defense}  Level: {level}\n\n{desc}'
@@ -900,9 +943,13 @@ class App:
                 if self.is_ygo:
                     result = self.box_results[idx] if idx < len(self.box_results) else None
                     if result is not None and result is not UNKNOWN_CARD:
-                        status = result.details.ban_status(fmt)
-                        color = _ban_border_bgr(status)
-                        label = f'{result.name} [{_ban_short_tag(status)}]'
+                        if _result_low_confidence(result):
+                            color = (0, 200, 255)
+                            label = f'[{LOW_CONFIDENCE_TAG}] {result.name}'
+                        else:
+                            status = result.details.ban_status(fmt)
+                            color = _ban_border_bgr(status)
+                            label = f'{result.name} [{_ban_short_tag(status)}]'
                     elif result is UNKNOWN_CARD:
                         color = (170, 170, 170)
                         label = 'Unknown'
@@ -988,10 +1035,12 @@ class App:
         if not self.ygo_ready():
             return None, YGO_SETUP_MSG
         try:
-            result = self.ygo_recognizer.recognize(crop_bgr)
+            hit = self.recognize_field_crop(crop_bgr)
         except Exception as exc:
             return None, str(exc)
-        return result, None
+        if hit is UNKNOWN_CARD:
+            return None, None
+        return hit, None
 
     def clear_selection(self):
         self.selection_token += 1

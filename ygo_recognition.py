@@ -23,6 +23,7 @@ class YgoRecognitionResult:
     score: float
     details: YgoCardDetails
     source: str = "embedding"
+    low_confidence: bool = False
 
 
 def color_histogram(image: np.ndarray) -> np.ndarray:

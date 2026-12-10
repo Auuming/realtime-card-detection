@@ -78,6 +78,8 @@ def make_smoke_recognizer():
     recognizer.is_ready = lambda: True
     recognizer.banlist_format = 'tcg'
     recognizer.recognize = recognize
+    recognizer.rank_candidates = lambda crop, _top_k: [recognize(crop)]
+    recognizer.accept_candidates = lambda candidates: candidates[0]
     return recognizer
 
 
