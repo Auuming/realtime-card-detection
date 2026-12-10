@@ -944,7 +944,7 @@ class App:
                     result = self.box_results[idx] if idx < len(self.box_results) else None
                     if result is not None and result is not UNKNOWN_CARD:
                         if _result_low_confidence(result):
-                            color = (0, 200, 255)
+                            color = (255, 197, 112)  # #70C5FF in OpenCV BGR order
                             label = f'[{LOW_CONFIDENCE_TAG}] {result.name}'
                         else:
                             status = result.details.ban_status(fmt)
