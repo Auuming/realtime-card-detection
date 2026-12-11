@@ -96,7 +96,8 @@ def _ban_short_tag(status):
     return 'UNKNOWN'
 
 
-def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_score=.55, min_margin=0, draw2_dir='data/draw2'):
+def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_score=.55, min_margin=0,
+                         draw2_dir='data/draw2', **draw2_options):
     try:
         from ygo_recognition import create_ygo_recognizer
     except ImportError:
@@ -108,6 +109,7 @@ def _load_ygo_recognizer(backbone, banlist_format, data_dir='data/ygo', min_scor
         min_score=min_score,
         min_margin=min_margin,
         draw2_dir=draw2_dir,
+        **draw2_options,
     )
 
 
@@ -131,12 +133,16 @@ class App:
         detector_size=640,
         max_card_area_fraction=1.0,
         field_region=None,
+        draw2_crop_retry=False,
+        draw2_retry_reference_dir=None,
+        hide_weak_gradient=False,
     ):
         self.root = root
         self.game = game
         self.is_ygo = game == 'ygo'
         self.banlist_format = banlist_format
         self.backbone = backbone
+        self.hide_weak_gradient = hide_weak_gradient
         if max_frame_width < 1:
             raise ValueError('max_frame_width must be positive')
         self.max_frame_width = max_frame_width
@@ -152,7 +158,10 @@ class App:
             self.ygo_image_cache = ROOT / 'data' / 'ygo-reference-images'
             root.title('TableLens | Yu-Gi-Oh!')
             self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
-                                                       ygo_min_score, ygo_min_margin, draw2_dir)
+                                                       ygo_min_score, ygo_min_margin, draw2_dir,
+                                                       crop_retry=draw2_crop_retry,
+                                                       retry_reference_dir=(draw2_retry_reference_dir
+                                                                            or self.ygo_image_cache))
             self.recognizer = None
         else:
             root.title('TableLens | Magic: The Gathering')
@@ -880,6 +889,13 @@ class App:
         accepted = self.ygo_recognizer.accept_candidates(candidates)
         if accepted is not None:
             return accepted
+        if (getattr(self, 'hide_weak_gradient', False)
+                and candidates[0].source == 'gradient_art'
+                and not candidates[0].neural_corroborated
+                and len(candidates) >= 2
+                and candidates[0].score < self.ygo_recognizer.min_score
+                and candidates[0].score - candidates[1].score <= .02):
+            return UNKNOWN_CARD
         return replace(candidates[0], low_confidence=True)
 
     def submit_field_scan(self):
@@ -1362,6 +1378,12 @@ if __name__ == '__main__':
     p.add_argument('--banlist-format', choices=['tcg', 'ocg', 'goat'], default='tcg')
     p.add_argument('--backbone', choices=['dinov2', 'clip', 'color_hist', 'gradient_art', 'draw2_hybrid'], default='dinov2')
     p.add_argument('--draw2-dir', default='data/draw2')
+    p.add_argument('--draw2-crop-retry', action='store_true',
+                   help='Try two inner ViT views on unresolved DRAW2 crops')
+    p.add_argument('--draw2-retry-reference-dir',
+                   help='Optional local directory of card-ID JPEGs for DRAW2 retry geometry')
+    p.add_argument('--hide-weak-gradient', action='store_true',
+                   help='Show Unknown for uncorroborated weak gradient results with a near tie')
     p.add_argument('--video', help='Open a recorded video on startup')
     p.add_argument('--detector-size', type=int, default=640)
     p.add_argument('--max-card-area-fraction', type=float, default=1.0)
@@ -1397,6 +1419,9 @@ if __name__ == '__main__':
                 ygo_min_margin=args.ygo_min_margin,
                 max_frame_width=args.max_frame_width,
                 draw2_dir=args.draw2_dir,
+                draw2_crop_retry=args.draw2_crop_retry,
+                draw2_retry_reference_dir=args.draw2_retry_reference_dir,
+                hide_weak_gradient=args.hide_weak_gradient,
                 detector_confidence=args.detector_confidence,
                 detector_size=args.detector_size,
                 max_card_area_fraction=args.max_card_area_fraction,

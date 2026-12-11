@@ -24,6 +24,7 @@ class YgoRecognitionResult:
     details: YgoCardDetails
     source: str = "embedding"
     low_confidence: bool = False
+    neural_corroborated: bool = False
 
 
 def color_histogram(image: np.ndarray) -> np.ndarray:
@@ -223,10 +224,12 @@ class YgoRecognizer:
 
 
 def create_ygo_recognizer(data_dir="data/ygo", backbone="dinov2", banlist_format="tcg",
-                          min_score=.55, min_margin=0, draw2_dir="data/draw2"):
+                          min_score=.55, min_margin=0, draw2_dir="data/draw2",
+                          *, crop_retry=False, retry_reference_dir=None):
     if backbone == "draw2_hybrid":
         from draw2_recognition import Draw2HybridRecognizer
-        return Draw2HybridRecognizer(data_dir, draw2_dir, banlist_format, min_score, min_margin)
+        return Draw2HybridRecognizer(data_dir, draw2_dir, banlist_format, min_score, min_margin,
+                                     crop_retry=crop_retry, retry_reference_dir=retry_reference_dir)
     return YgoRecognizer(data_dir, backbone, banlist_format, min_score, min_margin)
 
 
