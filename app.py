@@ -10,7 +10,9 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 from catalog import ROOT
-from vision import detect_cards, warp
+from camera_sources import parse_source_input, probe_opencv_camera_indices
+from vision import detect_cards, signature, warp
+from ygo_catalog import format_ban_status_label
 from field_tracking import remap_results, validate_field_region
 from recognition import create_recognizer
 from two_player import (
@@ -43,6 +45,35 @@ def _ban_border_bgr(status):
 
 
 LOW_CONFIDENCE_TAG = 'LOW'
+
+SELECTION_BORDER_BGR = (80, 255, 255)
+SELECTION_FILL_BGR = (0, 215, 255)
+SELECTION_FILL_ALPHA = 0.35
+HIGHLIGHT_MATCH_THRESHOLD = 0.8
+
+
+def _fill_selection_tint(frame, int_pts):
+    mask = np.zeros(frame.shape[:2], dtype=np.uint8)
+    cv2.fillPoly(mask, [int_pts], 255)
+    region = mask.astype(bool)
+    if not region.any():
+        return
+    blended = frame.astype(np.float32)
+    tint = np.array(SELECTION_FILL_BGR, dtype=np.float32)
+    blended[region] = blended[region] * (1.0 - SELECTION_FILL_ALPHA) + tint * SELECTION_FILL_ALPHA
+    frame[:] = blended.astype(np.uint8)
+
+
+def clamp_video_frame(frame, video_frames):
+    if video_frames <= 0:
+        return 0
+    return int(min(max(round(float(frame)), 0), video_frames - 1))
+
+
+def seek_frame_by_seconds(current_frame, delta_seconds, fps, video_frames):
+    if video_frames <= 0 or fps <= 0:
+        return 0
+    return clamp_video_frame(current_frame + round(delta_seconds * fps), video_frames)
 
 
 def _result_low_confidence(result):
@@ -146,10 +177,14 @@ class App:
         self.scan_pending = None
         self.asset_pool = ThreadPoolExecutor(max_workers=1)
         self.asset_pending = None
+        self.camera_pool = ThreadPoolExecutor(max_workers=1)
+        self.camera_pending = None
         self.selected_key = None
         self.selected_score = 0
         self.displayed_card = None
         self.ygo_selected = None
+        self.highlight_index = None
+        self.highlight_anchor = None
         self.selection_token = 0
         self.preview_photo = None
         self.detail_photo = None
@@ -175,11 +210,20 @@ class App:
         bar = ttk.Frame(root, padding=10)
         bar.pack(fill='x')
         ttk.Label(bar, text='TABLELENS', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
+        ttk.Label(bar, text='Camera index / stream URL:').pack(side='left', padx=(4, 2))
         self.source = tk.StringVar(value='0')
-        ttk.Entry(bar, textvariable=self.source, width=26).pack(side='left')
+        self.source_combo = ttk.Combobox(
+            bar,
+            textvariable=self.source,
+            width=26,
+            values=['(searching for cameras…)'],
+            postcommand=self.schedule_camera_discovery,
+        )
+        self.source_combo.pack(side='left')
         ttk.Button(bar, text='Camera / stream', command=self.open_source).pack(side='left', padx=4)
         ttk.Button(bar, text='Open video', command=self.open_file).pack(side='left', padx=4)
-        ttk.Button(bar, text='Pause / resume', command=self.toggle).pack(side='left', padx=4)
+        self.pause_button = ttk.Button(bar, text='Pause', command=self.toggle)
+        self.pause_button.pack(side='left', padx=4)
 
         if self.is_ygo:
             self.auto_scan_var = tk.BooleanVar(value=auto_scan)
@@ -199,16 +243,18 @@ class App:
             )
             fmt.pack(side='left', padx=4)
             fmt.bind('<<ComboboxSelected>>', self.on_format_change)
+            player_bar = ttk.Frame(root, padding=(10, 0, 10, 6))
+            player_bar.pack(fill='x')
             self.two_player_var = tk.BooleanVar(value=False)
             ttk.Checkbutton(
-                bar,
+                player_bar,
                 text='Two Players',
                 variable=self.two_player_var,
                 command=self.on_two_player_toggle,
             ).pack(side='left', padx=(12, 4))
             self.split_axis_var = tk.StringVar(value='Top / Bottom')
             self.split_axis_combo = ttk.Combobox(
-                bar,
+                player_bar,
                 textvariable=self.split_axis_var,
                 values=['Top / Bottom', 'Left / Right'],
                 state='disabled',
@@ -217,7 +263,7 @@ class App:
             self.split_axis_combo.pack(side='left', padx=4)
             self.split_axis_combo.bind('<<ComboboxSelected>>', self.on_split_axis_change)
             self.reset_split_button = ttk.Button(
-                bar,
+                player_bar,
                 text='Reset split',
                 command=self.reset_split,
                 state='disabled',
@@ -312,8 +358,12 @@ class App:
         self.timeline = ttk.Frame(root, padding=(10, 0, 10, 8))
         self.playhead = tk.DoubleVar()
         self.time_text = tk.StringVar()
+        self.seek_back_button = ttk.Button(self.timeline, text='−5s', width=5, command=lambda: self.seek_seconds(-5))
+        self.seek_fwd_button = ttk.Button(self.timeline, text='+5s', width=5, command=lambda: self.seek_seconds(5))
+        self.seek_back_button.pack(side='left', padx=(0, 6))
         self.seek_bar = ttk.Scale(self.timeline, variable=self.playhead, command=self.seek)
-        self.seek_bar.pack(side='left', fill='x', expand=True, padx=(0, 10))
+        self.seek_bar.pack(side='left', fill='x', expand=True, padx=(0, 6))
+        self.seek_fwd_button.pack(side='left', padx=(0, 10))
         self.seek_bar.bind('<ButtonPress-1>', self.begin_scrub)
         self.seek_bar.bind('<B1-Motion>', self.preview_scrub)
         self.seek_bar.bind('<ButtonRelease-1>', self.end_scrub)
@@ -342,6 +392,77 @@ class App:
         self.text.delete('1.0', 'end')
         self.text.insert('1.0', text)
         self.text.configure(state='disabled')
+
+    def _update_pause_ui(self):
+        self.pause_button.configure(text='Resume' if self.paused else 'Pause')
+
+    def _ygo_ban_display(self, status):
+        return format_ban_status_label(status)
+
+    def _set_highlight_index(self, idx):
+        if self.detection_frame is None or idx is None or idx < 0 or idx >= len(self.boxes):
+            self.highlight_index = None
+            self.highlight_anchor = None
+            return
+        self.highlight_index = idx
+        crop = warp(self.detection_frame, self.boxes[idx])
+        self.highlight_anchor = signature(crop)
+        self._sync_field_list_selection()
+
+    def _sync_field_list_selection(self):
+        if self.field_list is None or self.two_player_enabled():
+            return
+        if self.highlight_index is None:
+            self.field_list.selection_clear(0, 'end')
+            return
+        try:
+            row = self.field_list_indices.index(self.highlight_index)
+        except ValueError:
+            self.field_list.selection_clear(0, 'end')
+            return
+        self.field_list.selection_clear(0, 'end')
+        self.field_list.selection_set(row)
+        self.field_list.see(row)
+
+    def _refresh_highlight_index(self):
+        if self.highlight_anchor is None:
+            return
+        if self.detection_frame is None or not self.boxes:
+            self.highlight_index = None
+            self.highlight_anchor = None
+            self._sync_field_list_selection()
+            return
+        best_index = None
+        best_similarity = HIGHLIGHT_MATCH_THRESHOLD
+        anchor = self.highlight_anchor
+        for idx, pts in enumerate(self.boxes):
+            crop = warp(self.detection_frame, pts)
+            rotated = cv2.rotate(crop, cv2.ROTATE_180)
+            similarity = max(
+                float(anchor @ signature(crop)),
+                float(anchor @ signature(rotated)),
+            )
+            if similarity >= best_similarity:
+                best_similarity = similarity
+                best_index = idx
+        if best_index is None:
+            self.highlight_index = None
+            self.highlight_anchor = None
+        else:
+            self.highlight_index = best_index
+        self._sync_field_list_selection()
+
+    def seek_seconds(self, delta_seconds):
+        if not self.capture or not self.video_frames or not self.video_fps:
+            return False
+        paused = self.paused
+        current = self.video_frame if self.video_frame >= 0 else int(round(self.playhead.get()))
+        target = seek_frame_by_seconds(current, delta_seconds, self.video_fps, self.video_frames)
+        ok = self.seek(target)
+        if ok:
+            self.paused = paused
+            self._update_pause_ui()
+        return ok
 
     def on_format_change(self, _event=None):
         label = self.format_var.get().strip().upper()
@@ -466,7 +587,7 @@ class App:
             name = result.name or f'id {result.card_id}'
             return name, 'Low confidence'
         fmt = self.banlist_format
-        status = result.details.ban_status(fmt)
+        status = self._ygo_ban_display(result.details.ban_status(fmt))
         name = result.name or f'id {result.card_id}'
         return name, status
 
@@ -511,10 +632,11 @@ class App:
                         thumb_label.photo = None
                     thumb_label.configure(image=thumb_label.photo or '')
                 name, status = self._card_tile_label(idx)
+                short_status = status.split(' (', 1)[0] if ' (' in status else status
                 tag = (
                     status.upper()
                     if status in ('Pending', 'Unknown', 'Low confidence')
-                    else _ban_short_tag(status)
+                    else _ban_short_tag(short_status)
                 )
                 caption = f'{name[:22]}\n[{tag}]'
                 if text_label.cget('text') != caption:
@@ -567,9 +689,44 @@ class App:
         if path:
             self.start(path, True)
 
+    def _camera_probe_skipped(self):
+        return self.capture is not None and not self.is_file
+
+    def schedule_camera_discovery(self):
+        if self._camera_probe_skipped():
+            if self.source_combo['values'] == ('(searching for cameras…)',):
+                self.source_combo.configure(values=['(stop live capture to scan for cameras)'])
+        elif self.camera_pending is None:
+            self.camera_pending = self.camera_pool.submit(probe_opencv_camera_indices)
+
+    def _apply_camera_discovery(self):
+        future = self.camera_pending
+        if future is None or not future.done():
+            return
+        self.camera_pending = None
+        if self._camera_probe_skipped():
+            return
+        try:
+            indices = future.result()
+        except (cv2.error, OSError):
+            indices = []
+        values = [f'{index} — Camera {index}' for index in indices]
+        self.source_combo.configure(
+            values=values or ['(no cameras detected — type an index or stream URL)'],
+        )
+        popdown = self.root.tk.call('ttk::combobox::PopdownWindow', self.source_combo)
+        if self.root.tk.call('winfo', 'ismapped', popdown):
+            self.root.tk.call('ttk::combobox::ConfigureListbox', self.source_combo)
+
     def open_source(self):
-        source = self.source.get().strip()
-        self.start(int(source) if source.isdigit() else source, False)
+        label = self.source.get().strip()
+        if label.startswith('('):
+            messagebox.showinfo(
+                'Choose a source',
+                'Pick a listed camera, type a numeric index (default 0), or paste a stream URL.',
+            )
+            return
+        self.start(parse_source_input(label), False)
 
     def start(self, source, is_file):
         if self.capture:
@@ -603,6 +760,7 @@ class App:
         fps = self.capture.get(cv2.CAP_PROP_FPS)
         self.interval = 1 / fps if is_file and 1 < fps < 240 else 1 / 30
         self.is_file, self.paused = is_file, False
+        self._update_pause_ui()
         if is_file:
             frames = self.capture.get(cv2.CAP_PROP_FRAME_COUNT)
             if np.isfinite(frames) and frames >= 1 and np.isfinite(fps) and fps > 0:
@@ -617,8 +775,10 @@ class App:
         if self.video_ended:
             if self.seek(0):
                 self.paused = False
+                self._update_pause_ui()
             return
         self.paused = not self.paused
+        self._update_pause_ui()
 
     @staticmethod
     def format_time(seconds):
@@ -653,9 +813,20 @@ class App:
     def seek(self, frame):
         if not self.capture or not self.video_frames:
             return False
-        target = min(max(round(float(frame)), 0), self.video_frames - 1)
+        target = clamp_video_frame(frame, self.video_frames)
         if self.capture.set(cv2.CAP_PROP_POS_FRAMES, target):
             ok, image = self.capture.read()
+            if not ok:
+                # Some decoders report a frame count longer than the readable clip.
+                position = self.capture.get(cv2.CAP_PROP_POS_FRAMES)
+                if np.isfinite(position) and 0 < position < target:
+                    last_frame = int(position) - 1
+                    if self.capture.set(cv2.CAP_PROP_POS_FRAMES, last_frame):
+                        ok, image = self.capture.read()
+                        if ok:
+                            target = last_frame
+                            self.video_frames = last_frame + 1
+                            self.seek_bar.configure(to=max(1, last_frame))
             if ok:
                 self.generation += 1
                 self.clear_selection()
@@ -752,28 +923,30 @@ class App:
             result = self.box_results[idx] if idx < len(self.box_results) else None
             if result is None or result is UNKNOWN_CARD:
                 status = 'Unknown' if result is UNKNOWN_CARD else 'Pending'
-                entries.append((4, f'Card {idx + 1}', status, idx))
+                entries.append((4, f'Card {idx + 1}', status, idx, status))
                 continue
             if _result_low_confidence(result):
                 name = result.name or f'id {result.card_id}'
-                entries.append((5, name, 'Low confidence', idx))
+                entries.append((5, name, 'Low confidence', idx, 'Low confidence'))
                 continue
             fmt = self.banlist_format
-            status = result.details.ban_status(fmt)
-            pri = BAN_PRIORITY.get(status, 9)
+            raw_status = result.details.ban_status(fmt)
+            display_status = self._ygo_ban_display(raw_status)
+            pri = BAN_PRIORITY.get(raw_status, 9)
             name = result.name or f'id {result.card_id}'
-            entries.append((pri, name, status, idx))
+            entries.append((pri, name, display_status, idx, raw_status))
         entries.sort(key=lambda row: (row[0], row[1].lower()))
         self.field_list.delete(0, 'end')
         self.field_list_indices = []
-        for _pri, name, status, idx in entries:
+        for _pri, name, status, idx, raw_status in entries:
             tag = (
                 status.upper()
                 if status in ('Pending', 'Unknown', 'Low confidence')
-                else _ban_short_tag(status)
+                else _ban_short_tag(raw_status)
             )
             self.field_list.insert('end', f'{name} [{tag}]')
             self.field_list_indices.append(idx)
+        self._sync_field_list_selection()
         if self.two_player_enabled():
             self.refresh_player_trays()
 
@@ -796,7 +969,7 @@ class App:
             badge = 'Low confidence — below acceptance threshold (tentative name only)'
         else:
             fmt = self.banlist_format
-            status = result.details.ban_status(fmt)
+            status = self._ygo_ban_display(result.details.ban_status(fmt))
             badge = f'Banlist ({fmt.upper()}): {status}'
         self.set_text(
             f'{result.name}\n\n{badge}\n{score_line}\n\n'
@@ -821,7 +994,7 @@ class App:
         try:
             with Image.open(path) as source:
                 image = source.copy()
-            image.thumbnail((260, 350))
+            image.thumbnail((260, 305))
         except (OSError, ValueError, Image.DecompressionBombError):
             return False
         self.detail_photo = ImageTk.PhotoImage(image)
@@ -830,6 +1003,7 @@ class App:
         return True
 
     def tick(self):
+        self._apply_camera_discovery()
         if self.pending and self.pending.done():
             try:
                 generation, boxes, snapshot, ms = self.pending.result()
@@ -839,6 +1013,7 @@ class App:
                         self.box_results = [None] * len(boxes)
                     self.boxes = boxes
                     self.detection_frame = snapshot
+                    self._refresh_highlight_index()
                     if self.is_ygo:
                         self.refresh_field_list()
                     if not self.video_ended:
@@ -859,6 +1034,7 @@ class App:
                     self.box_results = remap_results(snapshot, boxes, results, self.detection_frame, self.boxes)
                     self.last_scan_applied = time.perf_counter()
                     self.refresh_field_list()
+                    self._refresh_highlight_index()
                     if errors:
                         self.status.set("Recognition error: " + errors[0])
             except Exception:
@@ -929,6 +1105,7 @@ class App:
             elif self.video_frames:
                 self.paused = True
                 self.video_ended = True
+                self._update_pause_ui()
                 self.update_timeline(self.video_frames)
                 self.status.set('Video ended | drag the timeline or resume to replay')
             else:
@@ -947,17 +1124,21 @@ class App:
                             color = (255, 197, 112)  # #70C5FF in OpenCV BGR order
                             label = f'[{LOW_CONFIDENCE_TAG}] {result.name}'
                         else:
-                            status = result.details.ban_status(fmt)
-                            color = _ban_border_bgr(status)
-                            label = f'{result.name} [{_ban_short_tag(status)}]'
+                            raw_status = result.details.ban_status(fmt)
+                            color = _ban_border_bgr(raw_status)
+                            label = f'{result.name} [{_ban_short_tag(raw_status)}]'
                     elif result is UNKNOWN_CARD:
                         color = (170, 170, 170)
                         label = 'Unknown'
                     else:
                         color = (210, 100, 240)
                         label = 'Pending'
-                    cv2.polylines(frame, [pts.astype(int)], True, color, 2)
-                    anchor = pts.astype(int).min(axis=0)
+                    int_pts = pts.astype(int)
+                    if idx == self.highlight_index:
+                        _fill_selection_tint(frame, int_pts)
+                        cv2.polylines(frame, [int_pts], True, SELECTION_BORDER_BGR, 6)
+                    cv2.polylines(frame, [int_pts], True, color, 2)
+                    anchor = int_pts.min(axis=0)
                     cv2.putText(
                         frame,
                         label[:48],
@@ -969,7 +1150,11 @@ class App:
                         cv2.LINE_AA,
                     )
                 else:
-                    cv2.polylines(frame, [pts.astype(int)], True, (210, 100, 240), 2)
+                    int_pts = pts.astype(int)
+                    if idx == self.highlight_index:
+                        _fill_selection_tint(frame, int_pts)
+                        cv2.polylines(frame, [int_pts], True, SELECTION_BORDER_BGR, 6)
+                    cv2.polylines(frame, [int_pts], True, (210, 100, 240), 2)
             w, h = max(1, self.canvas.winfo_width()), max(1, self.canvas.winfo_height())
             self.scale = min(w / frame.shape[1], h / frame.shape[0])
             im = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
@@ -989,6 +1174,23 @@ class App:
                     self.split_ratio,
                 )
                 self.canvas.create_line(*segment, fill='#53d6ff', width=2, tags='split_line')
+            if self.paused and self.capture:
+                x0, y0 = self.offset
+                label = self.canvas.create_text(
+                    x0 + 16,
+                    y0 + 12,
+                    anchor='nw',
+                    text='Paused',
+                    fill='#ffffff',
+                    font=('Segoe UI', 16, 'bold'),
+                    tags='paused_overlay',
+                )
+                left, top, right, bottom = self.canvas.bbox(label)
+                background = self.canvas.create_rectangle(
+                    left - 7, top - 3, right + 7, bottom + 3,
+                    fill='#121a24', outline='', tags='paused_overlay',
+                )
+                self.canvas.tag_lower(background, label)
         self.root.after(20, self.tick)
 
     def click(self, event):
@@ -1006,6 +1208,7 @@ class App:
             return
         pts = self.boxes[idx]
         self.clear_selection()
+        self._set_highlight_index(idx)
         preview = Image.fromarray(cv2.cvtColor(warp(self.detection_frame, pts), cv2.COLOR_BGR2RGB))
         preview.thumbnail((260, 350))
         self.preview_photo = ImageTk.PhotoImage(preview)
@@ -1052,10 +1255,13 @@ class App:
         self.selected_key = None
         self.displayed_card = None
         self.ygo_selected = None
+        self.highlight_index = None
+        self.highlight_anchor = None
         self.preview_photo = None
         self.image_label.configure(image='')
         self.image_status.set('')
         self.retry_button.state(['disabled'])
+        self._sync_field_list_selection()
 
     def load_assets(self, force=False):
         if self.is_ygo:
@@ -1135,6 +1341,7 @@ class App:
         )
 
     def close(self):
+        self.camera_pool.shutdown(wait=False, cancel_futures=True)
         if self.capture:
             self.capture.release()
         self.pool.shutdown(wait=True, cancel_futures=True)

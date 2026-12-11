@@ -21,6 +21,26 @@ BAN_STATUSES = {
     "unlimited": "Unlimited",
 }
 
+BAN_MAX_COPIES = {
+    "Forbidden": 0,
+    "Limited": 1,
+    "Semi-Limited": 2,
+    "Unlimited": 3,
+}
+
+
+def _copy_limit_phrase(copies: int) -> str:
+    noun = "copy" if copies == 1 else "copies"
+    return f"{copies} {noun}"
+
+
+def format_ban_status_label(status: str) -> str:
+    """Append deck copy limit for banlist tiers (e.g. Limited (1 copy))."""
+    copies = BAN_MAX_COPIES.get(status)
+    if copies is None:
+        return status
+    return f"{status} ({_copy_limit_phrase(copies)})"
+
 
 def normalize_ban_status(value: Optional[str]) -> str:
     key = "".join(char for char in (value or "").casefold() if char.isalpha())
