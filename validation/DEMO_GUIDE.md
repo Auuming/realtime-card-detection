@@ -12,9 +12,9 @@ python prepare_demo.py
 python run_demo.py --video /absolute/path/to/duel.mp4
 ```
 
-On Windows, run those commands through `.venv\Scripts\python.exe`; on macOS use `.venv/bin/python`. First setup downloads approximately 118 MB of models plus the reference images. It reuses cached images from `data/ygo` or `data/ygo-experimental`. The model revision and checksums are pinned. Model preparation checks hashes; the launcher refuses mismatched model assets or an incomplete reference subset.
+On Windows, run those commands through `.venv\Scripts\python.exe`; on macOS use `.venv/bin/python`. First setup downloads the pinned DRAW2 models (~118 MB) and the [14,711 artwork archive](https://github.com/Auuming/realtime-card-detection/releases/tag/tablelens-artwork-14711) (~1.4 GiB) into `data/artwork-full`. That archive lives in a **draft** GitHub Release, so `prepare_demo.py` can fetch it only with write access to the repo (or from a local copy already on disk). Checksums are pinned. The launcher refuses mismatched model assets or an incomplete artwork set.
 
-Prepared assets contain 14,711 metadata records in the current snapshot, 13,659 classifier labels, and 1,004 cached reference images for the artwork/geometry fallback. These are different coverage measures. A classifier label without local metadata is rejected. The fallback only covers its reference subset. Refresh metadata explicitly with `python prepare_demo.py --refresh-metadata`; restriction status is a cached snapshot.
+Prepared assets contain **14,711 card records** and **14,711 artwork references** used for Sobel/ORB matching, plus 13,659 classifier labels. Those counts are different coverage measures. A classifier label without local metadata is rejected. For the older pinned 1,004-card benchmark subset, run `python prepare_demo.py --legacy-subset` and launch with `python run_demo.py --legacy-subset ...`.
 
 ## Use
 
@@ -43,8 +43,12 @@ This saves clean crops, annotated frames and a prediction/timing report. Unlabel
 Run `python -m unittest discover -v`. The measured validation and its limitations are in [DEMO_RESULTS.md](DEMO_RESULTS.md). Reproduce the labeled evaluation with:
 
 ```sh
+python prepare_demo.py --legacy-subset
 python evaluate_real_video.py --labels validation/demo_validation_labels.json --videos-dir /path/to/source-clips --data-dir data/ygo-demo --detector yolo --model data/draw2/ygo_yolo.pt --detector-size 1920 --detector-confidence .25 --max-card-area-fraction .15 --backbone draw2_hybrid --draw2-dir data/draw2 --min-score .35 --min-margin .08 --output-dir data/labeled-demo-check
 ```
+
+Live demo recognition defaults to `data/artwork-full` (14,711 references). Keep `data/ygo-demo` only when reproducing the earlier 1,004-card labeled evaluation.
+
 
 The manifest records source URLs, clip offsets, transcodes, manual polygons, ignored regions and tuning history. Local source videos must match the report hashes for exact reproduction. Labels use box IoU >= .5. Covered cards, deck contents and decorative markers are outside the labeled scope.
 

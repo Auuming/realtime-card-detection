@@ -4,6 +4,7 @@ Published models: https://huggingface.co/HichTala/draw2 (AGPL-3.0).
 Classifier scores are raw model scores, not calibrated correctness probabilities.
 No network access is performed during recognition.
 """
+from dataclasses import replace
 from pathlib import Path
 import json
 import threading
@@ -18,7 +19,8 @@ class Draw2HybridRecognizer:
     backbone = "draw2_hybrid"
 
     def __init__(self, data_dir="data/ygo", model_dir="data/draw2", banlist_format="tcg",
-                 min_score=.35, min_margin=.08, classifier_min_score=.5, classifier_min_margin=.2):
+                 min_score=.35, min_margin=.08, classifier_min_score=.5, classifier_min_margin=.2,
+                 crop_retry=False, retry_reference_dir=None):
         self.gradient = YgoRecognizer(data_dir, "gradient_art", banlist_format, min_score, min_margin)
         self.data_dir = self.gradient.data_dir
         self.cards = self.gradient.cards
@@ -30,6 +32,8 @@ class Draw2HybridRecognizer:
             raise ValueError("classifier_min_margin must be within 0..1")
         self.classifier_min_score = classifier_min_score
         self.classifier_min_margin = classifier_min_margin
+        self.crop_retry = bool(crop_retry)
+        self.retry_reference_dir = Path(retry_reference_dir) if retry_reference_dir else None
         self.model_dir = Path(model_dir)
         self.model_path = self.model_dir / "onnx/vit_yugiscan_int8.onnx"
         self.labels_path = self.model_dir / "onnx/card_labels_yugiscan.json"
@@ -47,6 +51,86 @@ class Draw2HybridRecognizer:
         with self._load_lock:
             self._ensure_session()
         return self._infer(crop, top_k)
+
+    def _inner_classify(self, crop_bgr, fraction, top_k=2):
+        h, w = crop_bgr.shape[:2]
+        y, x = max(1, round(h * fraction)), max(1, round(w * fraction))
+        if h <= 2 * y or w <= 2 * x:
+            return []
+        return self._classify(crop_bgr[y:h - y, x:w - x], top_k)
+
+    def _neural_strong(self, ranked):
+        if not ranked:
+            return False
+        if ranked[0][1] < self.classifier_min_score:
+            return False
+        return len(ranked) < 2 or ranked[0][1] - ranked[1][1] >= self.classifier_min_margin
+
+    def _metadata_reference(self, card_id, cache):
+        key = ("metadata", card_id)
+        if key in cache:
+            return cache[key]
+        image = None
+        details = self.cards.get(card_id)
+        if details is not None and details.image_path:
+            image = cv2.imread(str(details.image_path))
+        cache[key] = image
+        return image
+
+    def _retry_reference(self, card_id, cache):
+        key = ("retry", card_id)
+        if key in cache:
+            return cache[key]
+        image = None
+        if self.retry_reference_dir is not None:
+            path = self.retry_reference_dir / f"{card_id}.jpg"
+            if path.is_file():
+                image = cv2.imread(str(path))
+        if image is None:
+            image = self._metadata_reference(card_id, cache)
+        cache[key] = image
+        return image
+
+    def _strong_inner_pair(self, inner_view):
+        outer = inner_view(.12)
+        if not self._neural_strong(outer) or outer[0][0] not in self.cards:
+            return None
+        inner = inner_view(.05)
+        if not self._neural_strong(inner):
+            return None
+        if outer[0][0] != inner[0][0]:
+            return None
+        card_id = outer[0][0]
+        score = min(outer[0][1], inner[0][1])
+        return card_id, score
+
+    def _evaluate_crop_retry(self, neural, inner_view, ref_cache, geometry):
+        if not self.crop_retry:
+            return None, None
+        pair = self._strong_inner_pair(inner_view)
+        if pair is None:
+            return None, None
+        card_id, score = pair
+        reference = self._retry_reference(card_id, ref_cache)
+        if reference is not None:
+            if geometry(reference) is None:
+                return None, card_id
+        elif not neural or neural[0][0] != card_id:
+            return None, card_id
+        details = self.cards[card_id]
+        return (YgoRecognitionResult(card_id, details.name, score, details, "draw2_crop_retry"),
+                card_id)
+
+    def _annotate_gradient_fallback(self, candidates, neural, inner_agreed_card_id):
+        if not candidates:
+            return candidates
+        head = candidates[0]
+        corroborated = (bool(neural) and neural[0][0] == head.card_id)
+        if not corroborated and inner_agreed_card_id is not None:
+            corroborated = inner_agreed_card_id == head.card_id
+        if corroborated:
+            return [replace(head, neural_corroborated=True), *candidates[1:]]
+        return candidates
 
     def _ensure_session(self):
         if self._session is None:
@@ -80,6 +164,7 @@ class Draw2HybridRecognizer:
     def rank_candidates(self, crop_bgr, top_k=3):
         if not self.is_ready() or crop_bgr.size == 0 or top_k < 1:
             return []
+        ref_cache = {}
         neural = self._classify(crop_bgr, max(2, top_k))
         # A small fixed crop-layout search tolerates different print layouts and
         # tight oriented boxes. Matrix lookup is batched; no reference rebuilding.
@@ -88,9 +173,7 @@ class Draw2HybridRecognizer:
                    for top in [.12, .16, .20] for bottom in [.69, .73, .77]
                    for side in [.06, .09, .12]]
         gradient = self.gradient.rank_vectors(vectors, max(2, top_k))
-        confident = neural[0][1] >= self.classifier_min_score and (
-            len(neural) < 2 or neural[0][1] - neural[1][1] >= self.classifier_min_margin)
-        if confident:
+        if self._neural_strong(neural):
             # Never silently substitute the nearest supported card for a strong
             # prediction outside this metadata catalog.
             if neural[0][0] not in self.cards:
@@ -101,15 +184,27 @@ class Draw2HybridRecognizer:
             return [YgoRecognitionResult(card_id, self.cards[card_id].name, score,
                                          self.cards[card_id], "draw2_classifier")
                     for card_id, score in neural if card_id in self.cards][:top_k]
+        views = {}
+        geometry_scores = {}
+
+        def inner_view(fraction):
+            if fraction not in views:
+                views[fraction] = self._inner_classify(crop_bgr, fraction)
+            return views[fraction]
+
+        def geometry(reference):
+            if reference is None:
+                return None
+            key = id(reference)
+            if key not in geometry_scores:
+                geometry_scores[key] = verify_artwork_geometry(crop_bgr, reference)
+            return geometry_scores[key]
+
         # Sleeve/padding can obscure the classifier even when artwork search
         # has the right hypothesis. Require agreement in two bounded inner views
         # plus the separately indexed artwork descriptor; keep strong neural
         # acceptance thresholds unchanged.
         if gradient and gradient[0].score >= .35:
-            h, w = crop_bgr.shape[:2]
-            def inner_view(fraction):
-                y, x = max(1, round(h*fraction)), max(1, round(w*fraction))
-                return self._classify(crop_bgr[y:h-y, x:w-x], 2) if h > 2*y and w > 2*x else []
             tight = inner_view(.12)
             if (len(tight) >= 2 and tight[0][0] == gradient[0].card_id
                     and tight[0][1] >= .15 and tight[0][1] - tight[1][1] >= .10):
@@ -121,15 +216,20 @@ class Draw2HybridRecognizer:
                                                  "draw2_consensus")]
         # A low-score neural candidate may still have convincing local feature
         # geometry against a cached reference. No image is fetched at runtime.
-        if neural[0][1] >= .01 and neural[0][1] - neural[1][1] >= .005:
+        if len(neural) >= 2 and neural[0][1] >= .01 and neural[0][1] - neural[1][1] >= .005:
             details = self.cards.get(neural[0][0])
-            if details is not None and details.image_path:
-                reference = cv2.imread(str(details.image_path))
-                evidence = verify_artwork_geometry(crop_bgr, reference) if reference is not None else None
+            if details is not None:
+                reference = self._metadata_reference(neural[0][0], ref_cache)
+                evidence = geometry(reference)
                 if evidence is not None:
                     return [YgoRecognitionResult(details.card_id, details.name, evidence,
                                                  details, "draw2_geometry")]
-        return gradient[:top_k]
+        if gradient and self.gradient.accept_candidates(gradient) is not None:
+            return gradient[:top_k]
+        retry, inner_agreed = self._evaluate_crop_retry(neural, inner_view, ref_cache, geometry)
+        if retry is not None:
+            return [retry]
+        return self._annotate_gradient_fallback(gradient[:top_k], neural, inner_agreed)
 
     def accept_candidates(self, candidates):
         if not candidates:
@@ -144,6 +244,10 @@ class Draw2HybridRecognizer:
             return candidates[0] if candidates[0].score >= .35 else None
         if candidates[0].source == "draw2_geometry":
             return candidates[0] if candidates[0].score >= .65 else None
+        if candidates[0].source == "draw2_crop_retry":
+            if candidates[0].score < self.classifier_min_score:
+                return None
+            return candidates[0]
         return self.gradient.accept_candidates(candidates)
 
     def recognize(self, crop_bgr, top_k=1):

@@ -1,5 +1,6 @@
 """Safety and integration regressions for the real-footage demo path."""
 import unittest
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 import cv2
@@ -84,6 +85,30 @@ class FieldScanStatusTests(unittest.TestCase):
         recognizer.rank_candidates.assert_called_once()
         self.assertEqual(recognizer.rank_candidates.call_args.args[1], 2)
 
+    def test_weak_gradient_policy_hides_only_uncorroborated_near_ties(self):
+        first = replace(self._card(1, .26), source='gradient_art')
+        second = replace(self._card(2, .255), source='gradient_art')
+        recognizer = Mock(min_score=.35)
+        recognizer.accept_candidates.return_value = None
+        app = self._scan_app(recognizer)
+        app.hide_weak_gradient = True
+        crop = np.zeros((100, 100, 3), np.uint8)
+        recognizer.rank_candidates.return_value = [first, second]
+        self.assertIs(app.recognize_field_crop(crop), UNKNOWN_CARD)
+        for candidates in (
+            [replace(first, neural_corroborated=True), second],
+            [first, replace(second, score=.20)],
+            [replace(first, score=.36), replace(second, score=.35)],
+            [replace(first, source='dinov2'), second],
+            [first],
+        ):
+            with self.subTest(candidates=candidates):
+                recognizer.rank_candidates.return_value = candidates
+                self.assertTrue(app.recognize_field_crop(crop).low_confidence)
+        recognizer.rank_candidates.return_value = [first, second]
+        recognizer.accept_candidates.return_value = first
+        self.assertIs(app.recognize_field_crop(crop), first)
+
     def test_empty_guarded_rank_stays_unknown(self):
         frame = np.zeros((300, 400, 3), dtype=np.uint8)
         boxes = [cv2.boxPoints(((100, 120), (75, 110), 0))]
@@ -114,6 +139,7 @@ class HybridFixture:
         self.r = object.__new__(Draw2HybridRecognizer)
         self.r.cards = {i: parse_card({'id':i,'name':str(i),'type':'Monster'}) for i in [1,2]}
         self.r.is_ready = lambda: True
+        self.r.crop_retry = False
         self.r.classifier_min_score=.5; self.r.classifier_min_margin=.2
         self.r.gradient=Mock(); self.r.gradient.accept_candidates.return_value=None
         self.r.gradient.rank_vectors.return_value=[self.result(2,.25),self.result(1,.24)]
