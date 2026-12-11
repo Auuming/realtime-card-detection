@@ -12,7 +12,7 @@ python prepare_demo.py
 python run_demo.py --video /absolute/path/to/duel.mp4
 ```
 
-On Windows, run those commands through `.venv\Scripts\python.exe`; on macOS use `.venv/bin/python`. First setup downloads the pinned DRAW2 models (~118 MB) and the published [14,711 artwork archive](https://github.com/Auuming/realtime-card-detection/releases/tag/tablelens-artwork-14711) (~1.4 GiB) into `data/artwork-full`. Checksums are pinned. The launcher refuses mismatched model assets or an incomplete artwork set.
+On Windows, run those commands through `.venv\Scripts\python.exe`; on macOS use `.venv/bin/python`. First setup downloads the pinned DRAW2 models (~118 MB) and the [14,711 artwork archive](https://github.com/Auuming/realtime-card-detection/releases/tag/tablelens-artwork-14711) (~1.4 GiB) into `data/artwork-full`. That archive lives in a **draft** GitHub Release, so `prepare_demo.py` can fetch it only with write access to the repo (or from a local copy already on disk). Checksums are pinned. The launcher refuses mismatched model assets or an incomplete artwork set.
 
 Prepared assets contain **14,711 card records** and **14,711 artwork references** used for Sobel/ORB matching, plus 13,659 classifier labels. Those counts are different coverage measures. A classifier label without local metadata is rejected. For the older pinned 1,004-card benchmark subset, run `python prepare_demo.py --legacy-subset` and launch with `python run_demo.py --legacy-subset ...`.
 

@@ -10,7 +10,7 @@ python prepare_demo.py
 python run_demo.py --video /path/to/duel.mp4
 ```
 
-`prepare_demo.py` installs the pinned DRAW2 models and the published **14,711** artwork set into `data/artwork-full` (see the [artwork release](https://github.com/Auuming/realtime-card-detection/releases/tag/tablelens-artwork-14711)). Use `--legacy-subset` on both scripts for the older pinned 1,004-card benchmark. A physical card is unnecessary for recorded-video testing. This preset uses published pretrained models; our changes integrate and verify them. The original DINOv2 path remains available below.
+`prepare_demo.py` installs the pinned DRAW2 models and the **14,711** artwork archive into `data/artwork-full` from the [draft artwork release](https://github.com/Auuming/realtime-card-detection/releases/tag/tablelens-artwork-14711) (downloadable by repo writers). Use `--legacy-subset` on both scripts for the older pinned 1,004-card benchmark. A physical card is unnecessary for recorded-video testing. This preset uses published pretrained models; our changes integrate and verify them. The original DINOv2 path remains available below.
 
 ## Validate without physical cards
 

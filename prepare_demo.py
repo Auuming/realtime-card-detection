@@ -19,8 +19,9 @@ ARTWORK_FULL = {
     'archive_name': 'tablelens-artwork-14711.tar',
     'sha256': '4df75a51e15b899c356c48ddfc505028ff9e730113d9b929181e69e63d0e9a4d',
     'expected_cards': 14711,
+    # Draft release asset URL (writers-only). Tag-named URLs 404 while draft.
     'url': ('https://github.com/Auuming/realtime-card-detection/releases/download/'
-            'tablelens-artwork-14711/tablelens-artwork-14711.tar'),
+            'untagged-fca3a887353f0d27023a/tablelens-artwork-14711.tar'),
 }
 
 
