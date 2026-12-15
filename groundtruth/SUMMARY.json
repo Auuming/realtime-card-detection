@@ -1,0 +1,36 @@
+{
+  "manifest": "labels/demo_validation_labels.json",
+  "frames": 25,
+  "videos": 5,
+  "labeled_card_regions": 85,
+  "verified_appearances": 48,
+  "unverified_regions": 37,
+  "negative_regions": 56,
+  "unique_verified_ids": 11,
+  "verified_ids": [
+    7084129,
+    14965712,
+    37818794,
+    38517737,
+    41721210,
+    42141493,
+    47222536,
+    58820923,
+    60709218,
+    89631139,
+    98645731
+  ],
+  "source_files": {
+    "theme": "gameplay-theme.mp4",
+    "paris": "gameplay-paris.mp4",
+    "modern": "gameplay-modern-cfr.mp4",
+    "fourth": "gameplay-fourth-cfr.mp4",
+    "theme-later": "gameplay-theme-later-cfr.mp4"
+  },
+  "notes": [
+    "85 labeled face-up regions come from this manifest (cards arrays).",
+    "85/85 on slides = detector recall vs these GT boxes at IoU>=0.50.",
+    "48 verified appearances = cards with non-null card_id used for ID accuracy.",
+    "Retest reports are reconstructed 14,711-ref runs; video/crop hashes may not match historical."
+  ]
+}

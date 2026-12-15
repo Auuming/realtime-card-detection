@@ -1,0 +1,3219 @@
+{
+  "schema_version": 1,
+  "labeler": "assistant manual visual inspection; not independently reviewed",
+  "scope": "Fully visible face-up cards within each evaluation region. Partly covered cards, card backs, decks and decorative tokens are ignored. Identity null means not confidently established. New recording: physical face-up cards/markers in the table region only; broadcast reference overlays, decks, and covered cards are explicitly ignored. Identity-null boxes remain unverified and excluded from ID accuracy.",
+  "split_policy": "First three recordings are development: the third was used to choose detector resolution. Fourth recording labeled before its first predictions with fixed 1280/.25 detector and fixed .5/.2 neural and .35/.08 gradient gates. No local training on fourth. Upstream model training overlap is unknown. Assistant labels, small correlated sample; not independent certification. Fourth recording also became development when geometric verification was added. Final temporal holdout is theme-later (same camera as theme, new time segment). Its polygons/11 known identities were labeled and artwork-checked before first predictions; the other 9 identities remain unverified. Not a cross-camera blind benchmark. The first three theme-later frames were consumed when native detector resolution and crop consensus were tuned. They are now development. Final temporal_check frames 300/900 from that clip were labeled after settings froze and before first predictions. Same camera, nearby frames and repeated identities: this checks regression, not broad generalization. Upstream training overlap unknown.",
+  "sources": {
+    "theme": {
+      "file": "gameplay-theme.mp4",
+      "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+      "approximate_source_start_seconds": 120
+    },
+    "paris": {
+      "file": "gameplay-paris.mp4",
+      "url": "https://www.youtube.com/watch?v=LD8OVw9tqnw",
+      "approximate_source_start_seconds": 300
+    },
+    "modern": {
+      "file": "gameplay-modern-cfr.mp4",
+      "url": "https://www.youtube.com/watch?v=R-hJ7ufHCQc",
+      "approximate_source_start_seconds": 240,
+      "transcode": "ffmpeg fps=30 H.264 CRF18"
+    },
+    "fourth": {
+      "file": "gameplay-fourth-cfr.mp4",
+      "url": "https://www.youtube.com/watch?v=bKKaSP5zNN0",
+      "approximate_start_seconds": 300,
+      "transcode": "Decoded then encoded at constant 30fps; labels reference CFR frames."
+    },
+    "theme-later": {
+      "file": "gameplay-theme-later-cfr.mp4",
+      "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+      "approximate_start_seconds": 240,
+      "transcode": "Constant 30fps; label frame numbers refer to transcoded clip."
+    }
+  },
+  "frames": [
+    {
+      "source": "theme",
+      "frame": 0,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [
+        [
+          1020,
+          270,
+          1245,
+          420
+        ],
+        [
+          1045,
+          380,
+          1310,
+          550
+        ],
+        [
+          1230,
+          150,
+          1430,
+          280
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1131,
+              520
+            ],
+            [
+              1247,
+              422
+            ],
+            [
+              1356,
+              508
+            ],
+            [
+              1246,
+              635
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ],
+      "annotation_note": "Pot of Duality is hand-occluded in frame 0 and excluded from fully visible targets."
+    },
+    {
+      "source": "theme",
+      "frame": 150,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        },
+        {
+          "polygon": [
+            [
+              1027,
+              266
+            ],
+            [
+              1201,
+              262
+            ],
+            [
+              1205,
+              356
+            ],
+            [
+              1036,
+              366
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1054,
+              391
+            ],
+            [
+              1215,
+              338
+            ],
+            [
+              1275,
+              440
+            ],
+            [
+              1098,
+              495
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "theme",
+      "frame": 300,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "theme",
+      "frame": 450,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 0,
+      "split": "development",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          610,
+          790,
+          800,
+          940
+        ],
+        [
+          1380,
+          800,
+          1520,
+          980
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1075,
+              454
+            ],
+            [
+              1170,
+              464
+            ],
+            [
+              1156,
+              591
+            ],
+            [
+              1060,
+              580
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1248,
+              629
+            ],
+            [
+              1345,
+              640
+            ],
+            [
+              1334,
+              773
+            ],
+            [
+              1234,
+              762
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1411,
+              628
+            ],
+            [
+              1515,
+              642
+            ],
+            [
+              1494,
+              779
+            ],
+            [
+              1397,
+              764
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 1200,
+      "split": "development",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          360,
+          610,
+          510,
+          770
+        ],
+        [
+          404,
+          802,
+          525,
+          974
+        ],
+        [
+          540,
+          800,
+          845,
+          1020
+        ],
+        [
+          909,
+          803,
+          1015,
+          956
+        ],
+        [
+          1062,
+          805,
+          1180,
+          957
+        ],
+        [
+          1330,
+          800,
+          1530,
+          1020
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1070,
+              451
+            ],
+            [
+              1165,
+              450
+            ],
+            [
+              1167,
+              589
+            ],
+            [
+              1068,
+              589
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1248,
+              629
+            ],
+            [
+              1345,
+              640
+            ],
+            [
+              1334,
+              773
+            ],
+            [
+              1234,
+              762
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1396,
+              635
+            ],
+            [
+              1495,
+              625
+            ],
+            [
+              1503,
+              765
+            ],
+            [
+              1405,
+              775
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 3000,
+      "split": "development",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          404,
+          802,
+          525,
+          974
+        ],
+        [
+          726,
+          805,
+          841,
+          969
+        ],
+        [
+          906,
+          804,
+          1017,
+          963
+        ],
+        [
+          1385,
+          812,
+          1510,
+          974
+        ],
+        [
+          800,
+          952,
+          1135,
+          1080
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1070,
+              451
+            ],
+            [
+              1165,
+              450
+            ],
+            [
+              1167,
+              589
+            ],
+            [
+              1068,
+              589
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1245,
+              632
+            ],
+            [
+              1337,
+              633
+            ],
+            [
+              1342,
+              767
+            ],
+            [
+              1243,
+              770
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1394,
+              630
+            ],
+            [
+              1491,
+              625
+            ],
+            [
+              1499,
+              768
+            ],
+            [
+              1400,
+              775
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1081,
+              827
+            ],
+            [
+              1177,
+              836
+            ],
+            [
+              1163,
+              956
+            ],
+            [
+              1072,
+              949
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 0,
+      "split": "development",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [],
+      "cards": [],
+      "negative_regions": [
+        [
+          400,
+          300,
+          650,
+          550
+        ],
+        [
+          1200,
+          300,
+          1450,
+          550
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 600,
+      "split": "development",
+      "region": [
+        420,
+        280,
+        1480,
+        990
+      ],
+      "ignore": [
+        [
+          450,
+          120,
+          610,
+          285
+        ],
+        [
+          1330,
+          120,
+          1460,
+          285
+        ],
+        [
+          480,
+          895,
+          610,
+          1060
+        ],
+        [
+          1310,
+          890,
+          1460,
+          1060
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              499,
+              295
+            ],
+            [
+              596,
+              296
+            ],
+            [
+              598,
+              439
+            ],
+            [
+              499,
+              440
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1197,
+              295
+            ],
+            [
+              1294,
+              297
+            ],
+            [
+              1296,
+              437
+            ],
+            [
+              1196,
+              437
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1327,
+              737
+            ],
+            [
+              1423,
+              736
+            ],
+            [
+              1424,
+              876
+            ],
+            [
+              1327,
+              877
+            ]
+          ],
+          "card_id": 42141493,
+          "name": "Mulcharmy Fuwalos",
+          "verification": "Readable printed name and matching broadcast reference"
+        },
+        {
+          "polygon": [
+            [
+              914,
+              883
+            ],
+            [
+              1055,
+              883
+            ],
+            [
+              1054,
+              978
+            ],
+            [
+              914,
+              978
+            ]
+          ],
+          "card_id": 14965712,
+          "name": "Kuriboh - Multiply!",
+          "verification": "Artwork and ID matched to broadcast reference labeled Multiplying Kuriboh!"
+        }
+      ],
+      "negative_regions": [
+        [
+          650,
+          450,
+          850,
+          650
+        ],
+        [
+          1000,
+          450,
+          1200,
+          650
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 900,
+      "split": "development",
+      "region": [
+        420,
+        280,
+        1480,
+        990
+      ],
+      "ignore": [
+        [
+          450,
+          120,
+          610,
+          285
+        ],
+        [
+          1330,
+          120,
+          1460,
+          285
+        ],
+        [
+          480,
+          895,
+          610,
+          1060
+        ],
+        [
+          1310,
+          890,
+          1460,
+          1060
+        ],
+        [
+          685,
+          190,
+          1235,
+          1000
+        ],
+        [
+          1190,
+          290,
+          1300,
+          445
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              499,
+              295
+            ],
+            [
+              596,
+              296
+            ],
+            [
+              598,
+              439
+            ],
+            [
+              499,
+              440
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1327,
+              737
+            ],
+            [
+              1423,
+              736
+            ],
+            [
+              1424,
+              876
+            ],
+            [
+              1327,
+              877
+            ]
+          ],
+          "card_id": 42141493,
+          "name": "Mulcharmy Fuwalos",
+          "verification": "Readable printed name and matching broadcast reference"
+        }
+      ],
+      "negative_regions": [
+        [
+          410,
+          460,
+          600,
+          680
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 1200,
+      "split": "development",
+      "region": [
+        420,
+        280,
+        1480,
+        990
+      ],
+      "ignore": [
+        [
+          450,
+          120,
+          610,
+          285
+        ],
+        [
+          1330,
+          120,
+          1460,
+          285
+        ],
+        [
+          480,
+          895,
+          610,
+          1060
+        ],
+        [
+          1310,
+          890,
+          1460,
+          1060
+        ],
+        [
+          480,
+          280,
+          620,
+          450
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1197,
+              295
+            ],
+            [
+              1294,
+              297
+            ],
+            [
+              1296,
+              437
+            ],
+            [
+              1196,
+              437
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1327,
+              737
+            ],
+            [
+              1423,
+              736
+            ],
+            [
+              1424,
+              876
+            ],
+            [
+              1327,
+              877
+            ]
+          ],
+          "card_id": 42141493,
+          "name": "Mulcharmy Fuwalos",
+          "verification": "Readable printed name and matching broadcast reference"
+        },
+        {
+          "polygon": [
+            [
+              914,
+              883
+            ],
+            [
+              1055,
+              883
+            ],
+            [
+              1054,
+              978
+            ],
+            [
+              914,
+              978
+            ]
+          ],
+          "card_id": 14965712,
+          "name": "Kuriboh - Multiply!",
+          "verification": "Artwork and ID matched to broadcast reference labeled Multiplying Kuriboh!"
+        }
+      ],
+      "negative_regions": [
+        [
+          650,
+          450,
+          850,
+          650
+        ],
+        [
+          1000,
+          450,
+          1200,
+          650
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 1500,
+      "split": "development",
+      "region": [
+        420,
+        280,
+        1480,
+        990
+      ],
+      "ignore": [
+        [
+          450,
+          120,
+          610,
+          285
+        ],
+        [
+          1330,
+          120,
+          1460,
+          285
+        ],
+        [
+          480,
+          895,
+          610,
+          1060
+        ],
+        [
+          1310,
+          890,
+          1460,
+          1060
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              499,
+              295
+            ],
+            [
+              596,
+              296
+            ],
+            [
+              598,
+              439
+            ],
+            [
+              499,
+              440
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1197,
+              295
+            ],
+            [
+              1294,
+              297
+            ],
+            [
+              1296,
+              437
+            ],
+            [
+              1196,
+              437
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1327,
+              737
+            ],
+            [
+              1423,
+              736
+            ],
+            [
+              1424,
+              876
+            ],
+            [
+              1327,
+              877
+            ]
+          ],
+          "card_id": 42141493,
+          "name": "Mulcharmy Fuwalos",
+          "verification": "Readable printed name and matching broadcast reference"
+        },
+        {
+          "polygon": [
+            [
+              891,
+              769
+            ],
+            [
+              1032,
+              769
+            ],
+            [
+              1032,
+              864
+            ],
+            [
+              892,
+              864
+            ]
+          ],
+          "card_id": 14965712,
+          "name": "Kuriboh - Multiply!",
+          "verification": "Artwork and ID matched to broadcast reference labeled Multiplying Kuriboh!"
+        }
+      ],
+      "negative_regions": [
+        [
+          650,
+          450,
+          850,
+          650
+        ],
+        [
+          1000,
+          450,
+          1200,
+          650
+        ]
+      ]
+    },
+    {
+      "source": "modern",
+      "frame": 1800,
+      "split": "development",
+      "region": [
+        420,
+        280,
+        1480,
+        990
+      ],
+      "ignore": [
+        [
+          450,
+          120,
+          610,
+          285
+        ],
+        [
+          1330,
+          120,
+          1460,
+          285
+        ],
+        [
+          480,
+          895,
+          610,
+          1060
+        ],
+        [
+          1310,
+          890,
+          1460,
+          1060
+        ],
+        [
+          450,
+          290,
+          620,
+          455
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1197,
+              295
+            ],
+            [
+              1294,
+              297
+            ],
+            [
+              1296,
+              437
+            ],
+            [
+              1196,
+              437
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1327,
+              737
+            ],
+            [
+              1423,
+              736
+            ],
+            [
+              1424,
+              876
+            ],
+            [
+              1327,
+              877
+            ]
+          ],
+          "card_id": 42141493,
+          "name": "Mulcharmy Fuwalos",
+          "verification": "Readable printed name and matching broadcast reference"
+        },
+        {
+          "polygon": [
+            [
+              891,
+              769
+            ],
+            [
+              1032,
+              769
+            ],
+            [
+              1032,
+              864
+            ],
+            [
+              892,
+              864
+            ]
+          ],
+          "card_id": 14965712,
+          "name": "Kuriboh - Multiply!",
+          "verification": "Artwork and ID matched to broadcast reference labeled Multiplying Kuriboh!"
+        }
+      ],
+      "negative_regions": [
+        [
+          650,
+          450,
+          850,
+          650
+        ],
+        [
+          1000,
+          450,
+          1200,
+          650
+        ]
+      ]
+    },
+    {
+      "source": "fourth",
+      "frame": 0,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              901,
+              323
+            ],
+            [
+              1068,
+              307
+            ],
+            [
+              1082,
+              420
+            ],
+            [
+              913,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        },
+        {
+          "polygon": [
+            [
+              877,
+              665
+            ],
+            [
+              1046,
+              680
+            ],
+            [
+              1036,
+              790
+            ],
+            [
+              871,
+              775
+            ]
+          ],
+          "card_id": 41721210
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 300,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 600,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 900,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ],
+        [
+          780,
+          680,
+          1080,
+          955
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        },
+        {
+          "polygon": [
+            [
+              618,
+              513
+            ],
+            [
+              783,
+              511
+            ],
+            [
+              788,
+              631
+            ],
+            [
+              618,
+              631
+            ]
+          ],
+          "card_id": 7084129
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 1200,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ],
+        [
+          375,
+          200,
+          860,
+          900
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 1500,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        },
+        {
+          "polygon": [
+            [
+              618,
+              513
+            ],
+            [
+              783,
+              511
+            ],
+            [
+              788,
+              631
+            ],
+            [
+              618,
+              631
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              385,
+              675
+            ],
+            [
+              551,
+              674
+            ],
+            [
+              558,
+              788
+            ],
+            [
+              385,
+              793
+            ]
+          ],
+          "card_id": 47222536
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "fourth",
+      "frame": 1800,
+      "split": "development",
+      "region": [
+        340,
+        210,
+        1570,
+        950
+      ],
+      "ignore": [
+        [
+          855,
+          495,
+          1060,
+          655
+        ],
+        [
+          870,
+          295,
+          1095,
+          495
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              946,
+              322
+            ],
+            [
+              1114,
+              329
+            ],
+            [
+              1110,
+              445
+            ],
+            [
+              942,
+              436
+            ]
+          ],
+          "card_id": 58820923
+        },
+        {
+          "polygon": [
+            [
+              618,
+              513
+            ],
+            [
+              783,
+              511
+            ],
+            [
+              788,
+              631
+            ],
+            [
+              618,
+              631
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              385,
+              675
+            ],
+            [
+              551,
+              674
+            ],
+            [
+              558,
+              788
+            ],
+            [
+              385,
+              793
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              349,
+              294
+            ],
+            [
+              515,
+              284
+            ],
+            [
+              523,
+              399
+            ],
+            [
+              352,
+              408
+            ]
+          ],
+          "card_id": 60709218
+        }
+      ],
+      "negative_regions": [
+        [
+          1170,
+          530,
+          1340,
+          730
+        ],
+        [
+          650,
+          730,
+          810,
+          930
+        ]
+      ],
+      "annotation_note": "Central playing field; top graveyard/display piles and bottom decks outside ROI. Decorative field-center marker and covered Xyz materials ignored. Printed names visually verified before inference."
+    },
+    {
+      "source": "theme-later",
+      "frame": 150,
+      "split": "development",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [
+        [
+          0,
+          0,
+          500,
+          710
+        ],
+        [
+          1190,
+          810,
+          1480,
+          1020
+        ],
+        [
+          1490,
+          815,
+          1830,
+          1060
+        ],
+        [
+          1210,
+          285,
+          1490,
+          710
+        ],
+        [
+          550,
+          760,
+          810,
+          1020
+        ],
+        [
+          120,
+          760,
+          510,
+          1030
+        ],
+        [
+          500,
+          432,
+          741,
+          568
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              535,
+              15
+            ],
+            [
+              701,
+              13
+            ],
+            [
+              687,
+              98
+            ],
+            [
+              516,
+              97
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              729,
+              25
+            ],
+            [
+              890,
+              30
+            ],
+            [
+              881,
+              109
+            ],
+            [
+              716,
+              105
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1018,
+              37
+            ],
+            [
+              1178,
+              39
+            ],
+            [
+              1177,
+              121
+            ],
+            [
+              1014,
+              114
+            ]
+          ],
+          "card_id": 98645731
+        },
+        {
+          "polygon": [
+            [
+              1007,
+              167
+            ],
+            [
+              1173,
+              175
+            ],
+            [
+              1177,
+              263
+            ],
+            [
+              1004,
+              257
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              176
+            ],
+            [
+              1399,
+              178
+            ],
+            [
+              1405,
+              268
+            ],
+            [
+              1232,
+              264
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              553,
+              835
+            ],
+            [
+              776,
+              833
+            ],
+            [
+              767,
+              989
+            ],
+            [
+              537,
+              988
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              571,
+              490
+            ],
+            [
+              762,
+              532
+            ],
+            [
+              721,
+              652
+            ],
+            [
+              524,
+              615
+            ]
+          ],
+          "card_id": 38517737
+        }
+      ],
+      "negative_regions": [
+        [
+          1600,
+          60,
+          1790,
+          250
+        ],
+        [
+          930,
+          580,
+          1120,
+          790
+        ]
+      ],
+      "annotation_note": "All fully visible face-up card tops, including visible graveyard/extra pile tops. Hands, covered cards, backs, decks and Yugi decorative marker ignored. Blue-Eyes Alternative identity artwork-checked before prediction; top two Xyz and bottom orange card identities unverified."
+    },
+    {
+      "source": "theme-later",
+      "frame": 600,
+      "split": "development",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [
+        [
+          0,
+          0,
+          500,
+          710
+        ],
+        [
+          1190,
+          810,
+          1480,
+          1020
+        ],
+        [
+          1490,
+          815,
+          1830,
+          1060
+        ],
+        [
+          1210,
+          285,
+          1490,
+          710
+        ],
+        [
+          550,
+          760,
+          810,
+          1020
+        ],
+        [
+          120,
+          760,
+          510,
+          1030
+        ],
+        [
+          350,
+          650,
+          590,
+          810
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              535,
+              15
+            ],
+            [
+              701,
+              13
+            ],
+            [
+              687,
+              98
+            ],
+            [
+              516,
+              97
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              729,
+              25
+            ],
+            [
+              890,
+              30
+            ],
+            [
+              881,
+              109
+            ],
+            [
+              716,
+              105
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1018,
+              37
+            ],
+            [
+              1178,
+              39
+            ],
+            [
+              1177,
+              121
+            ],
+            [
+              1014,
+              114
+            ]
+          ],
+          "card_id": 98645731
+        },
+        {
+          "polygon": [
+            [
+              1007,
+              167
+            ],
+            [
+              1173,
+              175
+            ],
+            [
+              1177,
+              263
+            ],
+            [
+              1004,
+              257
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              176
+            ],
+            [
+              1399,
+              178
+            ],
+            [
+              1405,
+              268
+            ],
+            [
+              1232,
+              264
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              553,
+              835
+            ],
+            [
+              776,
+              833
+            ],
+            [
+              767,
+              989
+            ],
+            [
+              537,
+              988
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          1600,
+          60,
+          1790,
+          250
+        ],
+        [
+          930,
+          580,
+          1120,
+          790
+        ]
+      ],
+      "annotation_note": "All fully visible face-up card tops, including visible graveyard/extra pile tops. Hands, covered cards, backs, decks and Yugi decorative marker ignored. Blue-Eyes Alternative identity artwork-checked before prediction; top two Xyz and bottom orange card identities unverified."
+    },
+    {
+      "source": "theme-later",
+      "frame": 1050,
+      "split": "development",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [
+        [
+          0,
+          0,
+          500,
+          710
+        ],
+        [
+          1190,
+          810,
+          1480,
+          1020
+        ],
+        [
+          1490,
+          815,
+          1830,
+          1060
+        ],
+        [
+          1210,
+          285,
+          1490,
+          710
+        ],
+        [
+          550,
+          760,
+          810,
+          1020
+        ],
+        [
+          120,
+          760,
+          510,
+          1030
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              535,
+              15
+            ],
+            [
+              701,
+              13
+            ],
+            [
+              687,
+              98
+            ],
+            [
+              516,
+              97
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              729,
+              25
+            ],
+            [
+              890,
+              30
+            ],
+            [
+              881,
+              109
+            ],
+            [
+              716,
+              105
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1018,
+              37
+            ],
+            [
+              1178,
+              39
+            ],
+            [
+              1177,
+              121
+            ],
+            [
+              1014,
+              114
+            ]
+          ],
+          "card_id": 98645731
+        },
+        {
+          "polygon": [
+            [
+              1007,
+              167
+            ],
+            [
+              1173,
+              175
+            ],
+            [
+              1177,
+              263
+            ],
+            [
+              1004,
+              257
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              176
+            ],
+            [
+              1399,
+              178
+            ],
+            [
+              1405,
+              268
+            ],
+            [
+              1232,
+              264
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              553,
+              835
+            ],
+            [
+              776,
+              833
+            ],
+            [
+              767,
+              989
+            ],
+            [
+              537,
+              988
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              624,
+              405
+            ],
+            [
+              814,
+              408
+            ],
+            [
+              800,
+              523
+            ],
+            [
+              605,
+              519
+            ]
+          ],
+          "card_id": 38517737
+        }
+      ],
+      "negative_regions": [
+        [
+          1600,
+          60,
+          1790,
+          250
+        ],
+        [
+          930,
+          580,
+          1120,
+          790
+        ]
+      ],
+      "annotation_note": "All fully visible face-up card tops, including visible graveyard/extra pile tops. Hands, covered cards, backs, decks and Yugi decorative marker ignored. Blue-Eyes Alternative identity artwork-checked before prediction; top two Xyz and bottom orange card identities unverified."
+    },
+    {
+      "source": "theme-later",
+      "frame": 300,
+      "split": "temporal_check",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [
+        [
+          0,
+          0,
+          500,
+          710
+        ],
+        [
+          1190,
+          810,
+          1480,
+          1020
+        ],
+        [
+          1490,
+          815,
+          1830,
+          1060
+        ],
+        [
+          1210,
+          285,
+          1490,
+          710
+        ],
+        [
+          550,
+          760,
+          810,
+          1020
+        ],
+        [
+          120,
+          760,
+          510,
+          1030
+        ],
+        [
+          500,
+          432,
+          741,
+          568
+        ],
+        [
+          500,
+          430,
+          780,
+          685
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              535,
+              15
+            ],
+            [
+              701,
+              13
+            ],
+            [
+              687,
+              98
+            ],
+            [
+              516,
+              97
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              729,
+              25
+            ],
+            [
+              890,
+              30
+            ],
+            [
+              881,
+              109
+            ],
+            [
+              716,
+              105
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1018,
+              37
+            ],
+            [
+              1178,
+              39
+            ],
+            [
+              1177,
+              121
+            ],
+            [
+              1014,
+              114
+            ]
+          ],
+          "card_id": 98645731
+        },
+        {
+          "polygon": [
+            [
+              1007,
+              167
+            ],
+            [
+              1173,
+              175
+            ],
+            [
+              1177,
+              263
+            ],
+            [
+              1004,
+              257
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              176
+            ],
+            [
+              1399,
+              178
+            ],
+            [
+              1405,
+              268
+            ],
+            [
+              1232,
+              264
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              553,
+              835
+            ],
+            [
+              776,
+              833
+            ],
+            [
+              767,
+              989
+            ],
+            [
+              537,
+              988
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              505,
+              549
+            ],
+            [
+              699,
+              500
+            ],
+            [
+              735,
+              614
+            ],
+            [
+              528,
+              665
+            ]
+          ],
+          "card_id": 89631139
+        }
+      ],
+      "negative_regions": [
+        [
+          1600,
+          60,
+          1790,
+          250
+        ],
+        [
+          930,
+          580,
+          1120,
+          790
+        ]
+      ],
+      "annotation_note": "Final frozen-settings temporal check. Same fixed right-side cards and visible graveyard tops. At frame 300 the fully exposed top of the center stack is classic Blue-Eyes White Dragon; underneath cards are ignored. At 900 the first top Xyz is partly obscured by the hand and ignored; Alternative is fully visible."
+    },
+    {
+      "source": "theme-later",
+      "frame": 900,
+      "split": "temporal_check",
+      "region": [
+        0,
+        0,
+        1920,
+        1080
+      ],
+      "ignore": [
+        [
+          0,
+          0,
+          500,
+          710
+        ],
+        [
+          1190,
+          810,
+          1480,
+          1020
+        ],
+        [
+          1490,
+          815,
+          1830,
+          1060
+        ],
+        [
+          1210,
+          285,
+          1490,
+          710
+        ],
+        [
+          550,
+          760,
+          810,
+          1020
+        ],
+        [
+          120,
+          760,
+          510,
+          1030
+        ],
+        [
+          500,
+          432,
+          741,
+          568
+        ],
+        [
+          480,
+          0,
+          710,
+          145
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              729,
+              25
+            ],
+            [
+              890,
+              30
+            ],
+            [
+              881,
+              109
+            ],
+            [
+              716,
+              105
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1018,
+              37
+            ],
+            [
+              1178,
+              39
+            ],
+            [
+              1177,
+              121
+            ],
+            [
+              1014,
+              114
+            ]
+          ],
+          "card_id": 98645731
+        },
+        {
+          "polygon": [
+            [
+              1007,
+              167
+            ],
+            [
+              1173,
+              175
+            ],
+            [
+              1177,
+              263
+            ],
+            [
+              1004,
+              257
+            ]
+          ],
+          "card_id": 7084129
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              176
+            ],
+            [
+              1399,
+              178
+            ],
+            [
+              1405,
+              268
+            ],
+            [
+              1232,
+              264
+            ]
+          ],
+          "card_id": 47222536
+        },
+        {
+          "polygon": [
+            [
+              553,
+              835
+            ],
+            [
+              776,
+              833
+            ],
+            [
+              767,
+              989
+            ],
+            [
+              537,
+              988
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              624,
+              405
+            ],
+            [
+              814,
+              408
+            ],
+            [
+              800,
+              523
+            ],
+            [
+              605,
+              519
+            ]
+          ],
+          "card_id": 38517737
+        }
+      ],
+      "negative_regions": [
+        [
+          1600,
+          60,
+          1790,
+          250
+        ],
+        [
+          930,
+          580,
+          1120,
+          790
+        ]
+      ],
+      "annotation_note": "Final frozen-settings temporal check. Same fixed right-side cards and visible graveyard tops. At frame 300 the fully exposed top of the center stack is classic Blue-Eyes White Dragon; underneath cards are ignored. At 900 the first top Xyz is partly obscured by the hand and ignored; Alternative is fully visible. Coordinate-entry error in Alternative polygon corrected after checking the native frame; initial values were shifted down despite the visible card remaining near y=405. No detector/recognizer settings changed."
+    }
+  ],
+  "annotation_audit": {
+    "fourth": {
+      "trigger": "Prediction disagreements prompted reference-artwork review after first evaluation. Original mistaken IDs and replacements recorded in this corrections map. Corrected by direct visual comparison, not counted as a blind-label test.",
+      "corrections": {
+        "39030163": 58820923,
+        "11443677": 41721210,
+        "41735184": 60709218
+      }
+    },
+    "temporal_check_coordinate_correction": {
+      "source": "theme-later",
+      "frame": 900,
+      "original_polygon": [
+        [
+          623,
+          655
+        ],
+        [
+          813,
+          658
+        ],
+        [
+          800,
+          770
+        ],
+        [
+          605,
+          765
+        ]
+      ],
+      "corrected_polygon": [
+        [
+          624,
+          405
+        ],
+        [
+          814,
+          408
+        ],
+        [
+          800,
+          523
+        ],
+        [
+          605,
+          519
+        ]
+      ],
+      "reason": "Native-frame visual audit of a coordinate transcription error; final temporal labels are not independently reviewed."
+    }
+  }
+}

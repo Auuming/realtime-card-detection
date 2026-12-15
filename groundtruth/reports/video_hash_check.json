@@ -1,0 +1,32 @@
+{
+  "theme": {
+    "path": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/videos/gameplay-theme.mp4",
+    "expected_sha256": "44832c15b9858c7b6227b2b1d1a6e194b012f7abfb92e3c11e1c04b9358606f4",
+    "actual_sha256": "bb3804a2c8219d1a744ec32b7900a81304b77258135e38c5d5b12009d7f8481d",
+    "match": false
+  },
+  "paris": {
+    "path": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/videos/gameplay-paris.mp4",
+    "expected_sha256": "b9d1344aff20ac3dc061aaa1163fd1ddaeb84336b6d69fa03138724c5d3fad83",
+    "actual_sha256": "86fa30eec0c771092da9716865d0551f84ec5f0937064c572c752f921f66d75c",
+    "match": false
+  },
+  "modern": {
+    "path": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/videos/gameplay-modern-cfr.mp4",
+    "expected_sha256": "b687c8e1b6f86edf04ae47e058da7c59bc8e92f96fbc3869ecba41e6e574f03c",
+    "actual_sha256": "dd074f1fc16e465426ca3d5baa7e05a3c9a08edde34709ce8d0a1fc5adfed4c6",
+    "match": false
+  },
+  "fourth": {
+    "path": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/videos/gameplay-fourth-cfr.mp4",
+    "expected_sha256": "5937dfbb77a1b03d7125f038b236319ddd4d83be37d30795400199d36763a223",
+    "actual_sha256": "0e7d0e9366273fdf19ce084a6be63f7535cdbd721942a14f81ee3ae068e642ca",
+    "match": false
+  },
+  "theme-later": {
+    "path": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/videos/gameplay-theme-later-cfr.mp4",
+    "expected_sha256": "93f99281c287042204644f6d1a65d403900c88d05e7e7825647e2811ab7d4813",
+    "actual_sha256": "789a83c1a1ff3aa4b48d5089cb4538a9305ceac3013f38b3dd057a2c592b7c24",
+    "match": false
+  }
+}
