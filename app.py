@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 from catalog import ROOT
-from camera_sources import parse_source_input, probe_opencv_camera_indices
+from camera_sources import is_still_image_path, parse_source_input, probe_opencv_camera_indices
 from vision import detect_cards, signature, warp
 from ygo_catalog import format_ban_status_label
 from field_tracking import remap_results, validate_field_region
@@ -156,7 +156,7 @@ class App:
         if self.is_ygo:
             self.ygo_data_dir = Path(ygo_data_dir)
             self.ygo_image_cache = ROOT / 'data' / 'ygo-reference-images'
-            root.title('TableLens | Yu-Gi-Oh!')
+            root.title('CardPomDonBan | Yu-Gi-Oh!')
             self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
                                                        ygo_min_score, ygo_min_margin, draw2_dir,
                                                        crop_retry=draw2_crop_retry,
@@ -164,7 +164,7 @@ class App:
                                                                             or self.ygo_image_cache))
             self.recognizer = None
         else:
-            root.title('TableLens | Magic: The Gathering')
+            root.title('CardPomDonBan | Magic: The Gathering')
             self.ygo_recognizer = None
             self.recognizer = recognizer or create_recognizer(backend, defer_details=True)
 
@@ -175,6 +175,7 @@ class App:
             from ultralytics import YOLO
             self.model = YOLO(model)
         self.capture = None
+        self.still_image = False
         self.is_file = False
         self.paused = False
         self.generation = 0
@@ -218,7 +219,7 @@ class App:
 
         bar = ttk.Frame(root, padding=10)
         bar.pack(fill='x')
-        ttk.Label(bar, text='TABLELENS', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
+        ttk.Label(bar, text='CardPomDonBan', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
         ttk.Label(bar, text='Camera index / stream URL:').pack(side='left', padx=(4, 2))
         self.source = tk.StringVar(value='0')
         self.source_combo = ttk.Combobox(
@@ -230,7 +231,7 @@ class App:
         )
         self.source_combo.pack(side='left')
         ttk.Button(bar, text='Camera / stream', command=self.open_source).pack(side='left', padx=4)
-        ttk.Button(bar, text='Open video', command=self.open_file).pack(side='left', padx=4)
+        ttk.Button(bar, text='Open video / image', command=self.open_file).pack(side='left', padx=4)
         self.pause_button = ttk.Button(bar, text='Pause', command=self.toggle)
         self.pause_button.pack(side='left', padx=4)
 
@@ -694,8 +695,19 @@ class App:
         return self.ygo_recognizer is not None and self.ygo_recognizer.is_ready()
 
     def open_file(self):
-        path = filedialog.askopenfilename(filetypes=[('Video', '*.mp4 *.avi *.mov *.mkv'), ('All', '*.*')])
-        if path:
+        path = filedialog.askopenfilename(
+            filetypes=[
+                ('Media', '*.mp4 *.avi *.mov *.mkv *.jpg *.jpeg *.png *.webp *.bmp'),
+                ('Video', '*.mp4 *.avi *.mov *.mkv'),
+                ('Images', '*.jpg *.jpeg *.png *.webp *.bmp *.tif *.tiff'),
+                ('All', '*.*'),
+            ]
+        )
+        if not path:
+            return
+        if is_still_image_path(path):
+            self.start_image(path)
+        else:
             self.start(path, True)
 
     def _camera_probe_skipped(self):
@@ -737,9 +749,11 @@ class App:
             return
         self.start(parse_source_input(label), False)
 
-    def start(self, source, is_file):
+    def _reset_source_state(self):
         if self.capture:
             self.capture.release()
+        self.capture = None
+        self.still_image = False
         self.timeline.pack_forget()
         self.video_frames = 0
         self.video_frame = -1
@@ -757,6 +771,26 @@ class App:
             'Click a card border to identify it and load its details.'
         )
         self.set_text(hint)
+
+    def start_image(self, path):
+        image = cv2.imread(str(path))
+        if image is None or image.size == 0:
+            messagebox.showerror('Source unavailable', 'Could not open that image file.')
+            return
+        self._reset_source_state()
+        self.still_image = True
+        self.is_file = True
+        self.paused = True
+        self.interval = 1 / 30
+        self._update_pause_ui()
+        now = time.perf_counter()
+        self.last_read = now
+        self.set_frame(image)
+        self.submit_detection(now)
+        self.status.set('Still image | Auto-Scan recognizes detected cards')
+
+    def start(self, source, is_file):
+        self._reset_source_state()
         self.capture = cv2.VideoCapture(source)
         if not self.capture.isOpened():
             self.capture.release()
@@ -1100,7 +1134,7 @@ class App:
             self.is_ygo
             and self.auto_scan_var.get()
             and self.ygo_ready()
-            and self.capture
+            and (self.capture is not None or self.still_image)
             and (not self.paused or self.last_scan_frame is not self.detection_frame)
             and not self.scrubbing
             and now - self.last_auto_scan >= self.auto_scan_interval

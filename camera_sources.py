@@ -2,10 +2,18 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import cv2
 
 # A bounded scan keeps refresh responsive on backends without enumeration.
 OPENCV_CAMERA_PROBE_MAX = 10
+
+STILL_IMAGE_SUFFIXES = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.tif', '.tiff'}
+
+
+def is_still_image_path(path: str | Path) -> bool:
+    return Path(path).suffix.lower() in STILL_IMAGE_SUFFIXES
 
 
 def parse_source_input(text: str) -> int | str:
