@@ -1,0 +1,827 @@
+{
+  "schema_version": 1,
+  "labeler": "assistant manual visual inspection; not independently reviewed",
+  "scope": "Fully visible face-up cards within each evaluation region. Partly covered cards, card backs, decks and decorative tokens are ignored. Identity null means not confidently established.",
+  "split_policy": "theme recording for development; paris recording for cross-recording validation only. Both recordings were inspected in the preceding diagnostic pass; this is not a blind final test.",
+  "sources": {
+    "theme": {
+      "file": "gameplay-theme.mp4",
+      "url": "https://www.youtube.com/watch?v=zarmUlfdNjg",
+      "approximate_source_start_seconds": 120
+    },
+    "paris": {
+      "file": "gameplay-paris.mp4",
+      "url": "https://www.youtube.com/watch?v=LD8OVw9tqnw",
+      "approximate_source_start_seconds": 300
+    }
+  },
+  "frames": [
+    {
+      "source": "theme",
+      "frame": 0,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [
+        [
+          1020,
+          270,
+          1245,
+          420
+        ],
+        [
+          1045,
+          380,
+          1310,
+          550
+        ],
+        [
+          1230,
+          150,
+          1430,
+          280
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1131,
+              520
+            ],
+            [
+              1247,
+              422
+            ],
+            [
+              1356,
+              508
+            ],
+            [
+              1246,
+              635
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ],
+      "annotation_note": "Pot of Duality is hand-occluded in frame 0 and excluded from fully visible targets."
+    },
+    {
+      "source": "theme",
+      "frame": 150,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        },
+        {
+          "polygon": [
+            [
+              1027,
+              266
+            ],
+            [
+              1201,
+              262
+            ],
+            [
+              1205,
+              356
+            ],
+            [
+              1036,
+              366
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1054,
+              391
+            ],
+            [
+              1215,
+              338
+            ],
+            [
+              1275,
+              440
+            ],
+            [
+              1098,
+              495
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "theme",
+      "frame": 300,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "theme",
+      "frame": 450,
+      "split": "development",
+      "region": [
+        980,
+        130,
+        1450,
+        750
+      ],
+      "ignore": [],
+      "cards": [
+        {
+          "polygon": [
+            [
+              1237,
+              168
+            ],
+            [
+              1395,
+              159
+            ],
+            [
+              1426,
+              250
+            ],
+            [
+              1258,
+              258
+            ]
+          ],
+          "card_id": 98645731,
+          "name": "Pot of Duality"
+        }
+      ],
+      "negative_regions": [
+        [
+          980,
+          550,
+          1110,
+          740
+        ],
+        [
+          1350,
+          560,
+          1450,
+          740
+        ],
+        [
+          20,
+          680,
+          270,
+          840
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 0,
+      "split": "cross_recording",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          610,
+          790,
+          800,
+          940
+        ],
+        [
+          1380,
+          800,
+          1520,
+          980
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1075,
+              454
+            ],
+            [
+              1170,
+              464
+            ],
+            [
+              1156,
+              591
+            ],
+            [
+              1060,
+              580
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1248,
+              629
+            ],
+            [
+              1345,
+              640
+            ],
+            [
+              1334,
+              773
+            ],
+            [
+              1234,
+              762
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1411,
+              628
+            ],
+            [
+              1515,
+              642
+            ],
+            [
+              1494,
+              779
+            ],
+            [
+              1397,
+              764
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 1200,
+      "split": "cross_recording",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          360,
+          610,
+          510,
+          770
+        ],
+        [
+          404,
+          802,
+          525,
+          974
+        ],
+        [
+          540,
+          800,
+          845,
+          1020
+        ],
+        [
+          909,
+          803,
+          1015,
+          956
+        ],
+        [
+          1062,
+          805,
+          1180,
+          957
+        ],
+        [
+          1330,
+          800,
+          1530,
+          1020
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1070,
+              451
+            ],
+            [
+              1165,
+              450
+            ],
+            [
+              1167,
+              589
+            ],
+            [
+              1068,
+              589
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1248,
+              629
+            ],
+            [
+              1345,
+              640
+            ],
+            [
+              1334,
+              773
+            ],
+            [
+              1234,
+              762
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1396,
+              635
+            ],
+            [
+              1495,
+              625
+            ],
+            [
+              1503,
+              765
+            ],
+            [
+              1405,
+              775
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    },
+    {
+      "source": "paris",
+      "frame": 3000,
+      "split": "cross_recording",
+      "region": [
+        360,
+        420,
+        1550,
+        1000
+      ],
+      "ignore": [
+        [
+          404,
+          802,
+          525,
+          974
+        ],
+        [
+          726,
+          805,
+          841,
+          969
+        ],
+        [
+          906,
+          804,
+          1017,
+          963
+        ],
+        [
+          1385,
+          812,
+          1510,
+          974
+        ],
+        [
+          800,
+          952,
+          1135,
+          1080
+        ]
+      ],
+      "cards": [
+        {
+          "polygon": [
+            [
+              916,
+              634
+            ],
+            [
+              1005,
+              636
+            ],
+            [
+              1003,
+              765
+            ],
+            [
+              911,
+              766
+            ]
+          ],
+          "card_id": 37818794,
+          "name": "Red-Eyes Dark Dragoon"
+        },
+        {
+          "polygon": [
+            [
+              1070,
+              451
+            ],
+            [
+              1165,
+              450
+            ],
+            [
+              1167,
+              589
+            ],
+            [
+              1068,
+              589
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1245,
+              632
+            ],
+            [
+              1337,
+              633
+            ],
+            [
+              1342,
+              767
+            ],
+            [
+              1243,
+              770
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1394,
+              630
+            ],
+            [
+              1491,
+              625
+            ],
+            [
+              1499,
+              768
+            ],
+            [
+              1400,
+              775
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1230,
+              811
+            ],
+            [
+              1336,
+              811
+            ],
+            [
+              1335,
+              950
+            ],
+            [
+              1220,
+              948
+            ]
+          ],
+          "card_id": null
+        },
+        {
+          "polygon": [
+            [
+              1081,
+              827
+            ],
+            [
+              1177,
+              836
+            ],
+            [
+              1163,
+              956
+            ],
+            [
+              1072,
+              949
+            ]
+          ],
+          "card_id": null
+        }
+      ],
+      "negative_regions": [
+        [
+          400,
+          440,
+          650,
+          580
+        ],
+        [
+          730,
+          440,
+          950,
+          580
+        ],
+        [
+          1600,
+          700,
+          1850,
+          950
+        ]
+      ]
+    }
+  ]
+}

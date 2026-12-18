@@ -1,0 +1,58 @@
+{
+  "checked": true,
+  "historical_cases": 206,
+  "mismatch_count": 206,
+  "missing_in_historical": 0,
+  "mismatches_sample": [
+    {
+      "id": "theme_000000_detected_00",
+      "expected": "d48038411e54bdcc1af90cfb1798002aa6251234983d3ec2c2be5aae3299d857",
+      "actual": "31277db440a202d15090068f2f61c44449603f3b5e30bbafcc4a584b3e140dfb"
+    },
+    {
+      "id": "theme_000000_detected_01",
+      "expected": "d8183c5b63b7393dc189db5ff6191fb4ee8b3965d7055f9ee41af227cf23b7a9",
+      "actual": "2e01219a0bef6760fb5bc9bb3d0fe2e27874447cdc6c28844b7a2e826ed141e3"
+    },
+    {
+      "id": "theme_000000_negative_00",
+      "expected": "460aefa9627fa59a001dc6f2b44c77de610e56693995e1a926320c2892d56fb8",
+      "actual": "44acde1566a4d423bd9227bc676d8e257e86855c6b2be095cc533f8929bf33c1"
+    },
+    {
+      "id": "theme_000000_negative_01",
+      "expected": "b64c761abf42b74ee24ce656deeddb339f5a57e219390d5686531ca86afa93e0",
+      "actual": "4e060059d665edfa07c15dd67510098623883c54cd65d9b821088512d307bf37"
+    },
+    {
+      "id": "theme_000000_negative_02",
+      "expected": "c85fb30569561b9197ea2c5c103e41a8defc9faf258bea60dd9fba6e8ce01261",
+      "actual": "4e231638f489343aadb935c48da6db15a781319556cceeb25687da88a5b983fe"
+    },
+    {
+      "id": "theme_000150_detected_00",
+      "expected": "3940d2ba3faf34ed95ccb3f84b5a04e12a90b98aced835b37a83e6eaa9b32c4c",
+      "actual": "d5bf4143acbe8118f680439d44ca101fd50dcd02aefc9645e3352f3f73123ae6"
+    },
+    {
+      "id": "theme_000150_detected_01",
+      "expected": "26d5bd9da98ddeebf13ccfc10d90f2fa7ea6a0b981e23f412ed0f15de6e185e0",
+      "actual": "23ac6d832bef3e3080c94482333d0bc7982679a55f578442526f952760a428c1"
+    },
+    {
+      "id": "theme_000150_detected_02",
+      "expected": "ef54629483896e38e5af70d38822d006cfba5bab4dd163e60157646ac0795d6a",
+      "actual": "00a0c37417b174e88f504a5284922c997cb1576d8cf80a089227ffd86cb76f66"
+    },
+    {
+      "id": "theme_000150_oracle_00",
+      "expected": "159f7993d194efaa316cc667f12217a4264332661f52f3d9a5b3812f7315222d",
+      "actual": "fc8cecf660ac57424625b47605d469a230eaba37a06ecaab98a2489a80e63be3"
+    },
+    {
+      "id": "theme_000150_negative_00",
+      "expected": "8f2a365f08abe768a2f1df2def46e3a295efc624daf30e6a8f03af51c62ab91d",
+      "actual": "e03531b7ec31f211d713d1080b85f81ac93140bbd9101b06cdcc18c78ba6b249"
+    }
+  ]
+}

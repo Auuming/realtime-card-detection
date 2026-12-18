@@ -1,0 +1,128 @@
+{
+  "run_dir": "/Users/kaiartty/Downloads/TableLens-B0-B4-Retest/runs/b0-b4-grok-20261211-114858",
+  "index_entries": 14711,
+  "repeats": 3,
+  "video_hash_match_any": false,
+  "crop_hash_mismatches": 206,
+  "historical_note": "Videos/crops do not match historical 1bc6895 byte hashes; treat as reconstructed retest on same label manifest with 14,711-ref index.",
+  "historical_B0_B3": {
+    "B0": {
+      "correct": 26,
+      "unknown": 22,
+      "wrong": 0,
+      "median": 142,
+      "p95": 146.3
+    },
+    "B1": {
+      "correct": 41,
+      "unknown": 7,
+      "wrong": 0,
+      "median": 157,
+      "p95": 165
+    },
+    "B2": {
+      "correct": 44,
+      "unknown": 4,
+      "wrong": 0,
+      "median": 158,
+      "p95": 186
+    },
+    "B3": {
+      "correct": 47,
+      "unknown": 1,
+      "wrong": 0,
+      "median": 169.8,
+      "p95": 445.0
+    }
+  },
+  "retest": [
+    {
+      "variant": "classifier",
+      "label": "B0: DRAW2 classifier",
+      "correct": 23,
+      "unknown": 25,
+      "wrong": 0,
+      "targets": 48,
+      "correct_pct": 47.9,
+      "median_ms": 126.8,
+      "p95_ms": 155.5,
+      "neg_false_accepts": 0,
+      "neg_crops": 56,
+      "oracle_correct": 25
+    },
+    {
+      "variant": "artwork",
+      "label": "B1: B0 + artwork fallback/veto",
+      "correct": 38,
+      "unknown": 10,
+      "wrong": 0,
+      "targets": 48,
+      "correct_pct": 79.2,
+      "median_ms": 136.4,
+      "p95_ms": 177.3,
+      "neg_false_accepts": 0,
+      "neg_crops": 56,
+      "oracle_correct": 44
+    },
+    {
+      "variant": "geometry",
+      "label": "B2: B1 + ORB geometry",
+      "correct": 45,
+      "unknown": 3,
+      "wrong": 0,
+      "targets": 48,
+      "correct_pct": 93.8,
+      "median_ms": 147.5,
+      "p95_ms": 173.6,
+      "neg_false_accepts": 0,
+      "neg_crops": 56,
+      "oracle_correct": 46
+    },
+    {
+      "variant": "full",
+      "label": "B3: B2 + crop consensus (12% + 8%)",
+      "correct": 45,
+      "unknown": 3,
+      "wrong": 0,
+      "targets": 48,
+      "correct_pct": 93.8,
+      "median_ms": 238.8,
+      "p95_ms": 416.7,
+      "neg_false_accepts": 0,
+      "neg_crops": 56,
+      "oracle_correct": 46
+    },
+    {
+      "variant": "full_retry",
+      "label": "B4: B3 + crop retry (12% + 5%)",
+      "correct": 45,
+      "unknown": 3,
+      "wrong": 0,
+      "targets": 48,
+      "correct_pct": 93.8,
+      "median_ms": 271.1,
+      "p95_ms": 436.5,
+      "neg_false_accepts": 0,
+      "neg_crops": 56,
+      "oracle_correct": 46
+    }
+  ],
+  "headline": {
+    "B0": "23/48 (47.9%)",
+    "B1": "38/48 (79.2%)",
+    "B2": "45/48 (93.8%)",
+    "B3": "45/48 (93.8%)",
+    "B4": "45/48 (93.8%)",
+    "wrong_all": 0,
+    "B3_to_B4_delta_correct": 0,
+    "B0_to_B3_gain": 22,
+    "latency_B3": {
+      "median_ms": 238.8,
+      "p95_ms": 416.7
+    },
+    "latency_B4": {
+      "median_ms": 271.1,
+      "p95_ms": 436.5
+    }
+  }
+}

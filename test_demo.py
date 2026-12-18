@@ -2,11 +2,12 @@
 import unittest
 from dataclasses import replace
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 import cv2
 import numpy as np
 from app import App, UNKNOWN_CARD
 from draw2_recognition import Draw2HybridRecognizer, verify_artwork_geometry
+from evaluate_real_video import describe
 from field_tracking import remap_results, validate_field_region
 from vision import detect_cards
 from ygo_catalog import parse_card
@@ -174,5 +175,26 @@ class CropConsensusTests(HybridFixture, unittest.TestCase):
         self.r._classify=Mock(side_effect=[[(2,.005),(1,.004)],[(1,.24),(2,.01)],[(2,.07),(1,.003)]])
         results=self.r.rank_candidates(self.crop)
         self.assertEqual(results[0].source,'gradient_art')
+
+
+class FrameColorDiagnosticsTests(HybridFixture, unittest.TestCase):
+    def test_conflict_is_recorded_without_altering_acceptance(self):
+        self.r.cards[1] = parse_card({"id": 1, "name": "Spell", "type": "Spell Card"})
+        self.r._classify = lambda *_: [(1, .9), (2, .02)]
+        baseline = describe(self.r, self.crop)
+        observed = SimpleNamespace(family="fusion", confidence=.8, reason="classified")
+        with patch("card_frame_color.observe_frame_color", return_value=observed) as observe:
+            report = describe(self.r, self.crop, frame_color=True)
+            observe.assert_called_once()
+        diagnostic = report.pop("frame_color")
+        self.assertEqual(report, baseline)
+        self.assertEqual(report["card_id"], 1)
+        self.assertEqual(diagnostic["observed_family"], "fusion")
+        self.assertEqual(diagnostic["confidence"], .8)
+        self.assertEqual(
+            [item["comparison"] for item in diagnostic["candidates"]],
+            ["conflict", "abstain"],
+        )
+
 
 if __name__ == '__main__': unittest.main()

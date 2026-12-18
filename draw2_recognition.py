@@ -255,6 +255,23 @@ class Draw2HybridRecognizer:
             return None
         return self.accept_candidates(self.rank_candidates(crop_bgr, max(2, top_k)))
 
+    def diagnose_frame_color(self, crop_bgr, candidates):
+        """Compare frame color with ranked candidates for offline inspection."""
+        from card_frame_color import expected_frame_family, observe_frame_color
+
+        observed = observe_frame_color(crop_bgr)
+        comparisons = []
+        for candidate in candidates:
+            card_type = candidate.details.card_type
+            expected = expected_frame_family(card_type)
+            comparison = "abstain"
+            if observed.family is not None and expected is not None:
+                comparison = "match" if observed.family == expected else "conflict"
+            comparisons.append({"card_id": candidate.card_id, "expected_type": card_type,
+                                "expected_family": expected, "comparison": comparison})
+        return {"observed_family": observed.family, "confidence": observed.confidence,
+                "reason": observed.reason, "candidates": comparisons}
+
 
 def verify_artwork_geometry(crop, reference):
     """Verify a neural hypothesis with distributed, projectively consistent ORB matches.

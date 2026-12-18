@@ -156,7 +156,7 @@ class App:
         if self.is_ygo:
             self.ygo_data_dir = Path(ygo_data_dir)
             self.ygo_image_cache = ROOT / 'data' / 'ygo-reference-images'
-            root.title('TableLens | Yu-Gi-Oh!')
+            root.title('CardPomDonBan | Yu-Gi-Oh!')
             self.ygo_recognizer = _load_ygo_recognizer(backbone, banlist_format, ygo_data_dir,
                                                        ygo_min_score, ygo_min_margin, draw2_dir,
                                                        crop_retry=draw2_crop_retry,
@@ -164,7 +164,7 @@ class App:
                                                                             or self.ygo_image_cache))
             self.recognizer = None
         else:
-            root.title('TableLens | Magic: The Gathering')
+            root.title('CardPomDonBan | Magic: The Gathering')
             self.ygo_recognizer = None
             self.recognizer = recognizer or create_recognizer(backend, defer_details=True)
 
@@ -218,7 +218,7 @@ class App:
 
         bar = ttk.Frame(root, padding=10)
         bar.pack(fill='x')
-        ttk.Label(bar, text='TABLELENS', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
+        ttk.Label(bar, text='CardPomDonBan', font=('Segoe UI', 18, 'bold')).pack(side='left', padx=10)
         ttk.Label(bar, text='Camera index / stream URL:').pack(side='left', padx=(4, 2))
         self.source = tk.StringVar(value='0')
         self.source_combo = ttk.Combobox(

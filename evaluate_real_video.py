@@ -54,13 +54,18 @@ def score_boxes(predictions, targets, ignored, threshold=.5):
             "fn": len(targets) - len(matches), "ignored_predictions": len(skipped), "matches": matches}
 
 
-def describe(recognizer, crop):
+def describe(recognizer, crop, frame_color=False):
     candidates = recognizer.rank_candidates(crop, 3)
     accepted = recognizer.accept_candidates(candidates)
-    return {"card_id": accepted.card_id if accepted else None,
-            "candidates": [{"card_id": c.card_id, "name": c.name, "score": c.score} for c in candidates],
-            "margin": candidates[0].score - candidates[1].score if len(candidates) > 1 else None,
-            "method": accepted.source if accepted else None}
+    report = {"card_id": accepted.card_id if accepted else None,
+              "candidates": [{"card_id": c.card_id, "name": c.name, "score": c.score} for c in candidates],
+              "margin": candidates[0].score - candidates[1].score if len(candidates) > 1 else None,
+              "method": accepted.source if accepted else None}
+    if frame_color:
+        started = time.perf_counter()
+        report["frame_color"] = recognizer.diagnose_frame_color(crop, candidates)
+        report["frame_color"]["elapsed_ms"] = (time.perf_counter() - started) * 1000
+    return report
 
 
 def accepted_nms(rows):
@@ -96,7 +101,7 @@ def summarize(rows):
             "negative_false_accepts": sum(card["card_id"] is not None for card in negatives)}
 
 
-def evaluate(manifest, videos_dir, recognizer, detector="yolo", model=None, output=None, crop_region=False, detector_confidence=.35, max_card_area_fraction=1.0, detector_size=None):
+def evaluate(manifest, videos_dir, recognizer, detector="yolo", model=None, output=None, crop_region=False, detector_confidence=.35, max_card_area_fraction=1.0, detector_size=None, frame_color=False):
     rows = []
     captures = {}
     try:
@@ -125,7 +130,7 @@ def evaluate(manifest, videos_dir, recognizer, detector="yolo", model=None, outp
             polygons = [p for p in polygons if region[0] <= np.asarray(p).mean(axis=0)[0] <= region[2]
                         and region[1] <= np.asarray(p).mean(axis=0)[1] <= region[3]]
             predictions = [{"box": bounds(p), "polygon": np.asarray(p).tolist(),
-                            **describe(recognizer, warp(frame, p))} for p in polygons]
+                            **describe(recognizer, warp(frame, p), frame_color)} for p in polygons]
             accepted = accepted_nms(predictions)
             targets = [bounds(card["polygon"]) for card in label["cards"]]
             local = score_boxes([row["box"] for row in predictions], targets, label["ignore"])
@@ -134,7 +139,7 @@ def evaluate(manifest, videos_dir, recognizer, detector="yolo", model=None, outp
                           for pi, ti in accepted_local["matches"] if label["cards"][ti]["card_id"] is not None)
             wrong = sum(accepted[pi]["card_id"] != label["cards"][ti]["card_id"]
                         for pi, ti in accepted_local["matches"] if label["cards"][ti]["card_id"] is not None)
-            oracle = [{"expected_card_id": card["card_id"], **describe(recognizer, warp(frame, card["polygon"]))}
+            oracle = [{"expected_card_id": card["card_id"], **describe(recognizer, warp(frame, card["polygon"]), frame_color)}
                       for card in label["cards"] if card["card_id"] is not None]
             negatives = [{"box": box, **describe(recognizer, frame[box[1]:box[3], box[0]:box[2]])}
                          for box in label.get("negative_regions", [])]
@@ -180,6 +185,7 @@ def main():
     parser.add_argument("--detector-confidence", type=float, default=.35)
     parser.add_argument("--model", type=Path)
     parser.add_argument("--crop-region", action="store_true", help="Crop the annotated player field before detection")
+    parser.add_argument("--frame-color", action="store_true", help="Include DRAW2 frame color diagnostics in report.json")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     try:
@@ -187,6 +193,8 @@ def main():
             raise ValueError("yolo requires an existing --model checkpoint")
         if args.detector != "yolo" and args.model:
             raise ValueError("--model is only used with --detector yolo")
+        if args.frame_color and args.backbone != "draw2_hybrid":
+            raise ValueError("--frame-color requires --backbone draw2_hybrid")
         recognizer = create_ygo_recognizer(args.data_dir, args.backbone, min_score=args.min_score,
                                            min_margin=args.min_margin, draw2_dir=args.draw2_dir)
         if not recognizer.is_ready():
@@ -197,7 +205,7 @@ def main():
             model = YOLO(str(args.model))
         manifest = json.loads(args.labels.read_text("utf-8"))
         args.output_dir.mkdir(parents=True, exist_ok=True)
-        report = evaluate(manifest, args.videos_dir, recognizer, args.detector, model, args.output_dir, args.crop_region, args.detector_confidence, args.max_card_area_fraction, args.detector_size)
+        report = evaluate(manifest, args.videos_dir, recognizer, args.detector, model, args.output_dir, args.crop_region, args.detector_confidence, args.max_card_area_fraction, args.detector_size, frame_color=args.frame_color)
         root = Path(args.data_dir)
         report["hashes"] = {"labels": file_sha256(args.labels), "catalog": file_sha256(root / "catalog.json"),
                             "index": file_sha256(root / f"index_{'gradient_art' if args.backbone == 'draw2_hybrid' else args.backbone}.npy"),
